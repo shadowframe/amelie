@@ -1,6 +1,6 @@
 # Amelie · Entwicklungsdokumentation
 
-Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Die kurze Spielbeschreibung und die aktuelle Steuerung stehen in der [Projekt-README](../README.md). Ein neues Spiel beginnt mit einem Märchen im prozeduralen Kinderzimmer. Danach wabert die Szene zu einer Bushaltestelle gegenüber einer Tankstelle; vorhandene Spielstände starten weiterhin am gespeicherten Schauplatz.
+Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Die kurze Spielbeschreibung und die aktuelle Steuerung stehen in der [Projekt-README](../README.md). Ein neues Spiel beginnt mit einem Märchen im prozeduralen Kinderzimmer. Danach wabert die Szene zu einer Bushaltestelle gegenüber einer Tankstelle; Amelie kauft dort erst einen Schokoriegel und wartet dann auf den Bus. Vorhandene Spielstände starten weiterhin am gespeicherten Schauplatz.
 
 ## Voraussetzungen
 
@@ -140,7 +140,7 @@ Wichtige Grenzen beim Ändern:
 
 ## Oberfläche und Steuerung prüfen
 
-Für Änderungen am DOM, an CSS oder an Dialogen `npm run dev` starten und die tatsächliche Oberfläche im Browser öffnen. Mindestens Desktopbreite und eine schmale Touch-Ansicht prüfen. Das neue Spiel beginnt in Amelies Kinderzimmer; Geräusche, Märchenerzählung und Amelies Gedanken erscheinen als Dialogtext. Anschließend wabert der Traum zur Bushaltestelle: während Amelie wartet, wechseln die Kameraperspektiven; NPC und Autos an der Tankstelle bewegen sich, der Bus kommt an, Amelie steigt ein und die Türen schließen. Im Intro mit **Enter / A / ×** weitergehen und mit **Esc / B / ○** überspringen. Änderungen an Eingaben zusätzlich mit der betroffenen Eingabeart testen: Tastatur, Touch/Maus und – sofern verfügbar – ein Joypad mit Standardbelegung.
+Für Änderungen am DOM, an CSS oder an Dialogen `npm run dev` starten und die tatsächliche Oberfläche im Browser öffnen. Mindestens Desktopbreite und eine schmale Touch-Ansicht prüfen. Das neue Spiel beginnt in Amelies Kinderzimmer; Geräusche, Märchenerzählung und Amelies Gedanken erscheinen als Dialogtext. Anschließend wabert der Traum zur Bushaltestelle: Amelie betritt zuerst die Tankstelle, kauft einen Schokoriegel und kehrt zur Haltestelle zurück. Dort wechseln die Kameraperspektiven; NPC und Autos an der Tankstelle sind zu sehen, der Bus kommt an, Amelie steigt ein und die Türen schließen. Im Intro mit **Enter / A / ×** weitergehen und mit **Esc / B / ○** überspringen. Änderungen an Eingaben zusätzlich mit der betroffenen Eingabeart testen: Tastatur, Touch/Maus und – sofern verfügbar – ein Joypad mit Standardbelegung.
 
 Aktuelle Bedienung im Überblick:
 

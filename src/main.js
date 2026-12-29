@@ -37,7 +37,7 @@ const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
 const forestDescription = levelDescription.textContent;
 const roomDescription = "Erkunde Jan's Wohnzimmer, beobachte die Fische und entdecke, was zwischen Sofa und Aquarium funkelt.";
-const introDescription = 'Amelie hört ein Märchen, das zu ihrem eigenen Gedanken wird. Im Traum wartet sie danach an einer Bushaltestelle.';
+const introDescription = 'Amelie hört ein Märchen, das zu ihrem eigenen Gedanken wird. Im Traum holt sie sich einen Schokoriegel und wartet danach auf den Bus.';
 const bedroomStory = [
   { kind: 'sound', speaker: 'Toniebox · Geräusch', text: '♪ Eine sanfte Schlafliedmelodie klingt aus der Toniebox. ♪' },
   { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Es war einmal eine Prinzessin, die in einem kleinen Schloss am Waldrand wohnte.' },
@@ -50,14 +50,17 @@ const bedroomStory = [
 ];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const busStopStory = [
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Ein wenig später wartete Amelie an einer Bushaltestelle. Gegenüber lag eine Tankstelle.', camera: 'wide' },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Bevor sie auf den Bus wartete, überquerte Amelie die Straße und ging in die Tankstelle.', camera: 'stationwalk', beat: 'station-entry', holdMs: reduceMotion ? 0 : 5900 },
+  { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: '♪ Die Türglocke klingelte. Eine Verpackung raschelte: Amelie kaufte sich einen Schokoriegel. ♪', camera: 'storefront', beat: 'chocolate', holdMs: reduceMotion ? 0 : 1100 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Mit einem Schokoriegel in der Hand kam Amelie wieder heraus und ging zurück zur Haltestelle.', camera: 'stationwalk', beat: 'station-exit', holdMs: reduceMotion ? 0 : 5900 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Zurück an der Haltestelle wartete Amelie auf den Bus. Gegenüber leuchtete die Tankstelle.', camera: 'wide' },
   { kind: 'sound', speaker: 'Bushaltestelle · Geräusch', text: '♪ Autos rauschten vorbei. An der Haltestelle klapperte leise das Schild im Wind. ♪', camera: 'shelter' },
   { kind: 'narration', speaker: 'Amelie · Gedanke', text: 'Auf der anderen Straßenseite tankte ein Mann ein Auto. Amelie sah ihm eine Weile zu.', camera: 'station' },
   { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: 'Ein zweites Auto rollte an die Zapfsäule. Der Tankdeckel klickte, der Mitarbeiter winkte.', camera: 'cars' },
-  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ In der Ferne brummte ein Bus. Das Motorengeräusch kam immer näher. ♪', camera: 'wide', beat: 'bus-arriving', holdMs: reduceMotion ? 0 : 3300 },
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Der Bus hielt an der Haltestelle. Mit einem Zischen gingen die Türen auf.', camera: 'bus', beat: 'doors-open' },
+  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ In der Ferne brummte ein Bus. Das Motorengeräusch kam immer näher. ♪', camera: 'busarrival', beat: 'bus-arriving', holdMs: reduceMotion ? 0 : 3300 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Der Bus hielt an der Haltestelle. Mit einem Zischen gingen die Türen auf.', camera: 'bus', beat: 'doors-open', holdMs: reduceMotion ? 0 : 1300 },
   { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie stieg ein und ging durch die offenen Türen.', camera: 'boarding', beat: 'boarding', holdMs: reduceMotion ? 0 : 1600 },
-  { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schoben sich zusammen und schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 2800 },
+  { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schoben sich zusammen und schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 3500 },
 ];
 let introTransitioning = false;
 const introFlow = makeDialogue(introDialogue, finishIntro);
@@ -183,14 +186,14 @@ function enterBusStop() {
     get('location-name').textContent = 'Bushaltestelle';
     get('caption-name').textContent = 'Unterwegs zu Jan';
     get('level-name').textContent = 'BUSFAHRT';
-    levelDescription.textContent = 'Amelie wartet auf den Bus. Gegenüber sind eine Tankstelle, Autos und ein Mitarbeiter.';
+    levelDescription.textContent = 'Amelie holt sich einen Schokoriegel in der Tankstelle und wartet dann auf den Bus.';
     stage.classList.remove('dream-warping');
     introTransitioning = false;
     introFlow.start(busStopStory, {
       onComplete: finishIntro,
       onSkip: finishIntro,
       onLine: showBusStopLine,
-      heading: 'AN DER BUSHALTESTELLE',
+      heading: 'UNTERWEGS ZUM BUS',
       scene: 'bus-stop',
     });
   }, duration);
