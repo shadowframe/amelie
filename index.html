@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7ef" />
+    <meta name="description" content="Ein kleines Voxel-Rollenspiel über Amelie und ihren ersten Zauber." />
+    <link rel="icon" type="image/svg+xml" href="/spark.svg" />
+    <title>Amelie · Der erste Funke</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="Amelie – Startseite">
+          <span class="brand-mark" data-icon="spark"></span><span>amelie<span class="brand-dot">.</span></span>
+        </a>
+        <div class="topbar-end"><span class="chapter-edition"><i></i> KAPITEL 01 <b></b> SPIELBARER PROTOTYP</span><button class="inventory-button" id="inventory-open" type="button" aria-haspopup="dialog" title="Rucksack öffnen (I)"><span data-icon="bag"></span><span>Inventar</span><span id="inventory-count" class="inventory-count">0</span></button></div>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy"><p class="eyebrow"><span></span> EIN KLEINES VOXEL-ABENTEUER</p><h1 id="page-title">Der erste <em>Funke.</em></h1><p class="intro-description">Begleite Amelie in den Funkenwald. Zwischen Wurzeln und Wildblumen wartet etwas, das sie sich nie hätte träumen lassen.</p></div>
+        <svg class="intro-decoration" viewBox="0 0 190 117" aria-hidden="true"><path d="M61 94C89 53 131 25 176 20M88 64c2-24 13-38 28-45-2 17-11 34-28 45Zm17-14c25-7 38-3 49 6-16 7-34 6-49-6Zm21-12c6-17 16-28 29-34-4 14-13 25-29 34ZM74 77c14-5 27-4 37 4-14 6-27 4-37-4Z"/><path class="ornament-sparks" d="M43 14v20m-10-10h20M16 65v12m-6-6h12m140 11v16m-8-8h16"/><circle cx="58" cy="53" r="2"/><circle cx="136" cy="76" r="2"/></svg>
+      </section>
+      <div class="game-layout">
+        <section class="game-card" aria-label="Spielfeld">
+          <div class="stage" id="stage">
+            <div id="viewport" class="viewport"></div>
+            <div id="loot-labels" class="loot-labels" role="group" aria-label="Fundstücke in der Nähe"></div>
+            <div class="stage-top">
+              <div class="location"><span class="location-icon" data-icon="pin"></span><div><span class="location-kicker">DU BIST HIER</span><strong id="location-name">Die Sonnenlichtung</strong></div></div>
+              <button type="button" class="stage-button fullscreen" id="fullscreen" aria-label="Vollbild" title="Vollbild"><span data-icon="expand"></span></button>
+            </div>
+            <div class="stage-bottom">
+              <div class="quest" role="status"><span class="quest-icon" data-icon="spark"></span><div><span id="quest-label">DEIN ERSTES ABENTEUER</span><strong id="quest-text">Finde den leuchtenden Stein.</strong></div></div>
+              <button class="stage-button spell" type="button" id="spell" aria-label="Mit dem Runenstein interagieren" title="Mit dem Runenstein interagieren" data-ready="false"><span data-icon="wand"></span><kbd>E</kbd></button>
+            </div>
+            <p class="render-error" id="render-error" hidden>Die 3D-Welt benötigt einen Browser mit aktiviertem WebGL 2.</p>
+          </div>
+          <div class="stage-caption"><span><i></i> <strong>FUNKENWALD</strong><span class="caption-divider"></span><span id="caption-name">Sonnenlichtung</span></span><span class="caption-tip"><span data-icon="spark"></span><span id="loot-count">0 / 2 Funde</span></span></div>
+        </section>
+        <aside class="sidebar" aria-label="Spieloptionen">
+          <section class="panel variants" aria-labelledby="variant-heading">
+            <p class="panel-kicker"><span data-icon="spark"></span> CHARAKTER & WELT</p><h2 id="variant-heading">Wähle deine Amelie</h2><p class="panel-description">Drei Looks, drei Stimmungen.</p>
+            <div id="variants" class="variant-list" role="group" aria-label="Amelie und Welt auswählen"></div>
+          </section>
+          <section class="panel controls" aria-labelledby="controls-heading">
+            <p class="panel-kicker"><span data-icon="gamepad"></span> SO SPIELST DU</p><h2 id="controls-heading">Steuerung</h2>
+            <div class="control-row"><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>Laufen & drehen</span></div>
+            <div class="control-row"><div class="keys"><kbd>Shift</kbd></div><span>Rennen</span></div>
+            <div class="control-row"><div class="keys"><kbd>I</kbd></div><span>Inventar</span></div>
+            <div class="control-touch"><span data-icon="pointer"></span><p><strong>Touch:</strong> Tippen zum Laufen,<br class="wide-only"> halten zum Rennen.</p></div>
+            <div class="control-touch"><span data-icon="spark"></span><p><strong>Fundstücke:</strong> Folge dem Leuchten. Amelie sammelt sie in der Nähe ein.</p></div>
+          </section>
+        </aside>
+      </div>
+      <footer class="footer"><span>AMELIE & DER FUNKENWALD</span><span>KAPITEL 01 <b>✦</b> DER ERSTE FUNKE</span></footer>
+    </main>
+    <dialog id="inventory" aria-labelledby="inventory-title">
+      <div class="dialog-header"><p class="panel-kicker"><span data-icon="bag"></span> SAMMLUNG & AUSRÜSTUNG</p><form method="dialog"><button class="close-button" aria-label="Schließen" type="submit"><span data-icon="close"></span></button></form></div>
+      <div class="inventory-intro"><h2 id="inventory-title">Amelies Rucksack</h2><p>Fundstücke sammeln und anlegen.</p></div>
+      <section class="inventory-section" aria-labelledby="gear-title">
+        <h3 id="gear-title">Ausrüstung</h3><ul id="gear-slots" class="gear-slots"></ul>
+      </section>
+      <section class="inventory-section" aria-labelledby="bag-title">
+        <div class="inventory-section-heading"><h3 id="bag-title">Fundstücke</h3><span id="bag-count" class="inventory-count"></span></div>
+        <ul id="bag-items" class="bag-items"></ul>
+      </section>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

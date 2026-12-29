@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clampPoint, HOLD_MS, move } from '../src/movement.js';
+import { bounds, spawn } from '../src/variants.js';
+
+const right = { x: .8, z: -.6 };
+const forward = { x: -.6, z: -.8 };
+const run = ({ position = spawn, keys = [], travel = null, now = 0, dt = .1 } = {}) =>
+  move(position, new Set(keys), travel, now, dt, right, forward, bounds);
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+
+test('WASD moves in screen directions and S and D turn Amelie along their respective headings', () => {
+  for (const [key, x, z] of [['KeyW', -.6, -.8], ['KeyA', -.8, .6], ['KeyS', .6, .8], ['KeyD', .8, -.6]]) {
+    const next = run({ keys: [key] });
+    close(next.x, spawn.x + x * .26);
+    close(next.z, spawn.z + z * .26);
+    close(next.facing, Math.atan2(x, z));
+  }
+});
+
+test('Shift doubles speed without giving diagonals a speed advantage', () => {
+  const walking = run({ keys: ['KeyW'] });
+  const diagonal = run({ keys: ['KeyW', 'KeyD'] });
+  close(diagonal.speed, walking.speed);
+  for (const key of ['ShiftLeft', 'ShiftRight']) {
+    const sprinting = run({ keys: ['KeyW', 'KeyD', key] });
+    close(sprinting.speed, walking.speed * 2);
+  }
+  assert.equal(run({ keys: ['ShiftLeft'] }).speed, 0);
+});
+
+test('tap walks to the destination and clears it without overshoot', () => {
+  const travel = { x: .1, z: -2, heldSince: null };
+  let position = spawn;
+  for (let frame = 0; frame < 20; frame++) {
+    position = run({ position, travel });
+    if (position.clearTravel) break;
+  }
+  close(position.z, travel.z);
+  assert.ok(position.clearTravel);
+});
+
+test('a held touch starts running at the threshold and release resumes walking', () => {
+  const travel = { x: .1, z: -2, heldSince: 100 };
+  close(run({ travel, now: 99 + HOLD_MS }).speed, 2.6);
+  close(run({ travel, now: 100 + HOLD_MS }).speed, 5.2);
+  close(run({ travel: { ...travel, heldSince: null }, now: 100 + HOLD_MS }).speed, 2.6);
+});
+
+test('keyboard interrupts touch travel and cannot cross the play bounds', () => {
+  const position = { x: bounds.maxX, z: bounds.maxZ };
+  const travel = { ...clampPoint(-100, 100, bounds), heldSince: null };
+  assert.deepEqual(travel, { x: bounds.minX, z: bounds.maxZ, heldSince: null });
+  const next = run({ position, travel, keys: ['KeyS'] });
+  assert.deepEqual([next.x, next.z, next.speed, next.clearTravel], [position.x, position.z, 0, true]);
+});
