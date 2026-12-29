@@ -107,7 +107,8 @@ src/
   character.js             prozedurales Modell der Spielfigur
   gear.js, variants.js     Ausrüstung und Look-/Spawn-Konfiguration
   items.js, loot.js        Fundstücke und Loot-Objekte
-  progress.js              Spielstand, Inventarbesitz und Ausrüstung
+  progress.js              Inventarbesitz, Ausrüstung und Fortschritt
+  save-slots.js            drei lokale Speicherplätze und Altstandmigration
   inventory-view.js        Inventaroberfläche
   gamepad-dialogs.js       Joypad-Navigation in Dialogen
   blocks.js                unabhängige Tetris-Regeln
@@ -117,7 +118,8 @@ src/
 test/
   movement.test.js         Bewegung und Touch-Laufziele
   navigation.test.js       Wege und Kollisionen
-  progress.test.js         Fundstücke, Ausrüstung und Spielstandmigration
+  progress.test.js         Fundstücke, Ausrüstung und Spielfortschritt
+  save-slots.test.js       drei Speicherplätze und Altstandmigration
   blocks.test.js           Tetris-Regeln
 public/                    statische, veröffentlichbare Assets
 temp/                      private Fotovorlagen; niemals veröffentlichen
@@ -146,9 +148,13 @@ Aktuelle Bedienung im Überblick:
 
 ## Spielstände und Migration
 
-Der Browser speichert den Fortschritt lokal. Neue Spielstände verwenden **Wiesenlicht** als Standardlook; bereits gespeicherte Looks bleiben beim Laden erhalten. Änderungen an gespeicherten Feldern, Gegenstands-IDs oder Ausrüstungs-Slots müssen mit bestehenden Spielständen kompatibel bleiben. `test/progress.test.js` enthält den Legacy-Migrationsfall und die Prüfungen für Speichern und Wiederherstellen.
+Die drei Speicherplätze liegen in `localStorage` des Browsers. Der Fortschritt wird automatisch im aktiven Platz gespeichert. Im Menü kann ein anderer Platz beschrieben oder geladen werden; nach dem Laden wird dieser zum aktiven Autosave-Platz.
 
-Beim Testen im Browser beachten: Der lokale Spielstand gehört zum jeweiligen Browser-Origin. `localhost:5173` und ein von Vite ausgewählter anderer Port haben getrennten Browser-Speicher.
+**Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück. Die anderen zwei Speicherplätze bleiben unberührt. So startet ein neues Spiel nicht versehentlich über einem anderen gespeicherten Stand.
+
+Frühere Versionen speicherten einen einzelnen Stand direkt unter `amelie-funkenwald-v1`. Beim ersten Start mit dem neuen Format wird dieser alte Stand in **Speicherplatz 1** übernommen. Änderungen an gespeicherten Feldern, Gegenstands-IDs oder Ausrüstung müssen weiter migrierbar bleiben. `test/save-slots.test.js` prüft Slots und Altstandübernahme; `test/progress.test.js` prüft Fortschritt, Ausrüstung und Speichern/Wiederherstellen.
+
+Der lokale Spielstand gehört zum jeweiligen Browser-Origin. `localhost:5173` und ein von Vite ausgewählter anderer Port haben getrennten Browser-Speicher.
 
 ## Git-Workflow: von der Änderung zur Webseite
 

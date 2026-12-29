@@ -13,7 +13,7 @@ export function restoreProgress(saved) {
 }
 
 export function saveProgress({ discovered, owned, equipped }, variant) {
-  return { variant, discovered, items: [...owned], equipped };
+  return { variant, discovered, items: [...owned], equipped: { ...equipped } };
 }
 
 export function collectItem(progress, id) {

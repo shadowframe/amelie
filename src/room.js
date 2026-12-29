@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { floorBands, furniture, roomBounds, roomPlan, tabletopGameBoy } from './room-layout.js';
+import { floorBands, furniture, projectorMount, roomBounds, roomPlan, tabletopGameBoy } from './room-layout.js';
 
 const wood = ['#805237', '#87573a', '#8e5d3e', '#935e3d', '#996347', '#a16b4b', '#a37051'];
 const walnut = '#67432f';
@@ -151,10 +151,20 @@ export function makeRoom() {
         .47 + Math.cos(row * .42) * .115, '#453128', 'trim');
     }
   }
-  const { sofa, chaise, table, speaker } = furniture;
-  box(speaker.x, .51, speaker.z, speaker.w, 1.02, speaker.d, walnut, 'soft');
-  box(speaker.x - speaker.w / 2, .47, speaker.z, .031, .87, speaker.d - .059, '#2a2b28');
-  box(speaker.x - speaker.w / 2 - .018, .254, speaker.z + .16, .014, .027, .035, '#a39152', 'trim');
+  const { sofa, chaise, table } = furniture;
+  function speakerModel(speaker) {
+    box(speaker.x, .51, speaker.z, speaker.w, 1.02, speaker.d, walnut, 'soft');
+    box(speaker.x - speaker.w / 2, .47, speaker.z, .031, .87, speaker.d - .059, '#2a2b28');
+    box(speaker.x - speaker.w / 2 - .018, .254, speaker.z + .16, .014, .027, .035, '#a39152', 'trim');
+  }
+  speakerModel(furniture.speaker);
+  speakerModel(furniture.screenSpeaker);
+
+  box(projectorMount.x, projectorMount.y + .39, projectorMount.z, .50, .04, .36, '#5c5f5c', 'trim');
+  box(projectorMount.x, projectorMount.y + .195, projectorMount.z, .075, .39, .075, '#444745', 'trim');
+  box(projectorMount.x, projectorMount.y, projectorMount.z, .52, .18, .36, '#777a76', 'soft');
+  box(projectorMount.x + .265, projectorMount.y, projectorMount.z, .026, .105, .20, '#4a4e4b', 'trim');
+  box(projectorMount.x + .281, projectorMount.y, projectorMount.z, .014, .06, .115, '#181c1d', 'soft');
   const couchEdge = sofa.x + sofa.w / 2;
   const chaiseEdge = chaise.x + chaise.w / 2;
   function sofaBase(x, z, w, d) {
@@ -287,10 +297,6 @@ export function makeRoom() {
     islandBox(x, 1.166, z, .225, .010, .207, '#343636', 'soft');
   }
   islandBox(hobX + .36, 1.161, hobZ + .268, .073, .012, .035, '#bc856e', 'trim');
-  islandBox(hobX, 2.73, hobZ, 1.01, .235, .62, '#e8e1d4', 'soft');
-  islandBox(hobX, 2.583, hobZ, .85, .061, .501, '#a39d92', 'trim');
-  islandBox(hobX, 2.55, hobZ, .59, .018, .075, '#ffdead', 'glow');
-  islandBox(hobX, 2.98, hobZ, .49, .393, .365, '#dbd3c6', 'soft');
 
   function plant(x, y, z, size, height, potColor) {
     const pot = size * .82, potH = size * .79;
@@ -326,14 +332,6 @@ export function makeRoom() {
   box(shelf.x - .04, .565, shelf.z + .015, .552, .077, .424, '#ac8a65', 'soft');
   for (let i = -4; i <= 4; i++) box(shelf.x - .04 + i * .053, .435, shelf.z + .214, .021, .171, .013, '#ba9973', 'trim');
 
-  const chair = furniture.entrySeat;
-  for (const x of [-.26, .26]) for (const z of [-.29, .29]) {
-    box(chair.x + x, .085, chair.z + z, .105, .17, .11, '#7f624d');
-  }
-  box(chair.x, .328, chair.z, chair.w - .05, .39, chair.d - .10, '#7e9496', 'soft');
-  box(chair.x + .04, .55, chair.z, chair.w - .16, .17, chair.d - .155, '#9aaca9', 'soft');
-  box(chair.x - .27, .73, chair.z, .19, .65, .86, '#90a7a5', 'soft');
-  box(chair.x + .09, .78, chair.z + .20, .176, .36, .34, '#d7cfbf', 'soft', 0, -.13, -.22);
 
   const niche = furniture.nookCabinet;
   box(niche.x, .43, niche.z, niche.w - .05, .82, niche.d - .11, '#635047');

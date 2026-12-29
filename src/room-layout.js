@@ -6,6 +6,7 @@ export const roomPlan = {
   partitionX: -3.67, partitionEnd: -.51, hallEnd: -2.76,
   nookX: 3.98, nicheEnd: -2.52, screenX: 3.24, kitchenStart: 1.54,
 };
+export const projectorMount = { x: -3.30, y: 2.84, z: -1.55 };
 const { minX: left, maxX: right, minZ: back, maxZ: front } = roomBounds;
 const { partitionX, partitionEnd, hallEnd, nookX, nicheEnd, screenX, kitchenStart } = roomPlan;
 export const floorBands = [
@@ -24,11 +25,11 @@ export const furniture = {
   nookCabinet: { x: 3.42, z: -3.76, w: .74, d: .76 },
   guitar: { x: 3.60, z: -2.95, w: .25, d: .38 },
   speaker: { x: 2.89, z: 1.14, w: .57, d: .50 },
+  screenSpeaker: { x: 2.25, z: -2.98, w: .57, d: .50 },
   kitchen: { x: 5.87, z: 4.18, w: 1.26, d: 3.92 },
   kitchenSide: { x: 4.58, z: 2.06, w: 1.82, d: .96 },
   island: { x: 2.95, z: 4.22, w: 1.42, d: 2.53 },
   plantShelf: { x: -5.63, z: 1.38, w: .62, d: 1.01 },
-  entrySeat: { x: -5.41, z: 2.75, w: .84, d: .96 },
   planter: { x: 2.98, z: -3.00, w: .69, d: .58 },
 };
 
