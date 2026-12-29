@@ -102,6 +102,7 @@ src/
   intro-room.js            prozedurales Kinderzimmer für das Spielintro
   bus-stop.js              prozedurale Bushaltestelle, Tankstelle, Figuren und Bus
   dialogue.js              Dialogzeilen für Erzählung, Geräusche und Gedanken
+  audio.js                 prozedurale Musik, Geräusche und Toneinstellungen
   room-layout.js           Möbelpositionen, Raumgrenzen und Kollisionsflächen
   room.js                  sichtbare Modelle des Wohnzimmers
   world.js                 Waldszene und Weltobjekte
@@ -148,6 +149,14 @@ Aktuelle Bedienung im Überblick:
 - **I** öffnet das Inventar; **E** interagiert in der Welt. Im Menü wählt **A / ×**, **B / ○** schließt; im Intro geht es mit **A / ×** weiter und **B / ○** überspringt. Steuerkreuz oder linker Stick bewegt den Fokus.
 - Bei Standard-Gamepads öffnet **Menü/Start** das Spielmenü; im Inventar schließt dieselbe Taste den Dialog. Der linke Stick bzw. das Steuerkreuz bewegt Amelie, **L3** lässt sie rennen.
 - Im Wohnzimmer führen Klicks und Berührungen um Möbel herum; gedrückt halten startet nach kurzer Zeit das Rennen.
+
+## Musik und Geräusche
+
+`src/audio.js` erzeugt ruhige, zweistimmige Klangflächen und kurze synthetische Geräusche mit der Web Audio API. Kinderzimmer, Bushaltestelle, Wald und Wohnzimmer verwenden unterschiedliche Klangfarben; beim Szenenwechsel werden die Klangflächen überblendet. Intro-Dialoge senken die Musik ab. Es werden keine externen Audiodateien geladen und keine Dialoge gesprochen.
+
+Browser erlauben Ton meist erst nach einer Eingabe. Über das Lautsprechersymbol im Spielfeld lässt sich Ton stummschalten; im Spielmenü gibt es getrennte Regler für Gesamtlautstärke, Musik und Geräusche. Einstellungen liegen unabhängig von den Spielständen unter `amelie-audio-v1` im Browser. Beim Wechsel in einen Hintergrundtab pausiert die Wiedergabe und läuft beim Zurückkehren weiter.
+
+Bei Änderungen Desktop, Touch und möglichst Kopfhörer oder Lautsprecher prüfen: erste Freigabe, Stummschaltung, Regler, Szenenwechsel und Tab-Wechsel. Falls Audio vom Browser blockiert bleibt, eine Schaltfläche im Spiel anklicken oder antippen.
 
 ## Spielstände und Migration
 

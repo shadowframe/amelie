@@ -14,6 +14,8 @@ const icons = {
   wand: '<path d="m4 20 12-12 3 3L7 23l-3-3Zm9-9 3 3M5 4v6M2 7h6m11-5v4m-2-2h4" transform="translate(0 -1)"/>',
   gamepad: '<path d="M6 8h12c2 0 3 1 4 5s0 6-2 6c-1 0-3-2-4-3H8c-1 1-3 3-4 3-2 0-3-2-2-6s2-5 4-5Zm1 3v4m-2-2h4m6 .5h.02m3-2h.02"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sound: '<path d="M4 9v6h4l5 4V5L8 9H4Zm12 0c1.6 1.7 1.6 4.3 0 6m2-9c3.2 3.3 3.2 8.7 0 12"/>',
+  muted: '<path d="M4 9v6h4l5 4V5L8 9H4Zm12 1 4 4m0-4-4 4"/>',
   pointer: '<path d="M7 14V5a1.5 1.5 0 0 1 3 0v6l1-1 2 1 1-.7 2 1 1-.3 2 1v3c0 3-1.5 4.3-3 5.5H9l-5-6a1.55 1.55 0 0 1 2-2L7 14Z"/>',
 
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

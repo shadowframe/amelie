@@ -133,6 +133,11 @@ dialog::backdrop{background:#122b23a8;backdrop-filter:blur(3px)}
 .menu-section{margin-top:18px;padding-top:14px;border-top:1px solid #e7ecdf}
 .menu-section h3{color:#345642;font:700 15px/1.2 var(--serif)}
 .menu-section>p{margin-top:4px;color:#586b5b;font-size:11px;line-height:1.4}
+.audio-controls{display:grid;gap:10px;margin-top:12px}
+.audio-controls label{display:grid;grid-template-columns:110px minmax(0,1fr) 38px;align-items:center;gap:9px;color:#345642;font-size:11px;font-weight:700}
+.audio-controls input{width:100%;accent-color:#417a56;cursor:pointer}
+.audio-controls output{text-align:right;font-size:10px;font-variant-numeric:tabular-nums}
+.audio-stage-button[aria-pressed=true]{color:#e2b78f;border-color:#e2b78f}
 .save-slot-list{display:grid;gap:7px;margin-top:10px}
 .save-slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 10px;border:1px solid #e0e6d9;border-radius:10px;background:#f7f9f2}
 .save-slot.active{border-color:#a8c4a6;background:#eff5eb}

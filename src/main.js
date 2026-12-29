@@ -5,6 +5,7 @@ import { makeHandheld } from './handheld.js';
 import { makeInventoryView } from './inventory-view.js';
 import { connectGamepadDialogs } from './gamepad-dialogs.js';
 import { makeDialogue } from './dialogue.js';
+import { makeAudio } from './audio.js';
 import { dropsByWorld, items } from './items.js';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from './progress.js';
 import { readSaveSlot, restoreSaveSlots, saveToSlot } from './save-slots.js';
@@ -29,6 +30,34 @@ const spell = get('spell');
 const inventory = get('inventory');
 const gameMenu = get('game-menu');
 const introDialogue = get('intro-dialogue');
+const audio = makeAudio();
+const audioToggle = get('audio-toggle');
+function updateAudioControls() {
+  const muted = audio.settings.muted;
+  audioToggle.setAttribute('aria-pressed', String(muted));
+  audioToggle.setAttribute('aria-label', muted ? 'Ton einschalten' : 'Ton stummschalten');
+  audioToggle.title = muted ? 'Ton einschalten' : 'Ton stummschalten';
+  audioToggle.querySelector('[data-icon]').innerHTML = icon(muted ? 'muted' : 'sound');
+  for (const key of ['master', 'music', 'effects']) {
+    const input = get(`audio-${key}`);
+    input.value = Math.round(audio.settings[key] * 100);
+    input.nextElementSibling.textContent = `${input.value} %`;
+  }
+}
+updateAudioControls();
+for (const key of ['master', 'music', 'effects']) {
+  get(`audio-${key}`).addEventListener('input', (event) => {
+    audio.update(key, Number(event.target.value) / 100);
+    updateAudioControls();
+  });
+}
+audioToggle.addEventListener('click', () => {
+  audio.update('muted', !audio.settings.muted);
+  updateAudioControls();
+});
+for (const type of ['pointerdown', 'keydown']) {
+  document.addEventListener(type, () => { audio.unlock(); }, { capture: true });
+}
 const saveSlotsView = get('save-slots');
 const saveStatus = get('save-status');
 const handheld = get('handheld');
@@ -42,25 +71,23 @@ const bedroomStory = [
   { kind: 'sound', speaker: 'Toniebox · Geräusch', text: '♪ Eine sanfte Schlafliedmelodie klingt aus der Toniebox. ♪' },
   { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Es war einmal eine Prinzessin, die in einem kleinen Schloss am Waldrand wohnte.' },
   { kind: 'sound', speaker: 'Märchen · Geräusch', text: 'Draußen rauschten die Bäume. Ein Käuzchen rief: „Huhu!“' },
-  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Als es dunkel wurde, kuschelte sich die Prinzessin ins Bett. Sie musste an ihren Freund denken, den sie schon lange nicht gesehen hatte.' },
+  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Als es dunkel wurde, kuschelte sich die Prinzessin ins Bett. Sie dachte an ihren Freund.', camera: 'bedroom-approach' },
   { kind: 'speech', speaker: 'Prinzessin · leise', text: 'Morgen besuche ich ihn. Das wird ein schönes Abenteuer.' },
   { kind: 'sound', speaker: 'Toniebox · leiser werdend', text: '♪ Die Musik wird leiser. Ein sanftes Knacken, dann nur noch das Summen der Toniebox. ♪' },
-  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Die kleine Amelie lag abends in ihrem Bett. Die Märchenstimme klang nun ganz weit weg ...' },
+  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Die kleine Amelie lag in ihrem Bett. Die Märchenstimme klang weit weg ...', camera: 'bedroom-close' },
   { kind: 'thought', speaker: 'Amelie · Gedanke', text: 'Ich könnte Jan ja mal besuchen ...' },
 ];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const busStopStory = [
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Bevor sie auf den Bus wartete, überquerte Amelie die Straße und ging in die Tankstelle.', camera: 'stationwalk', beat: 'station-entry', holdMs: reduceMotion ? 0 : 5900 },
-  { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: '♪ Die Türglocke klingelte. Eine Verpackung raschelte: Amelie kaufte sich einen Schokoriegel. ♪', camera: 'storefront', beat: 'chocolate', holdMs: reduceMotion ? 0 : 1100 },
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Mit einem Schokoriegel in der Hand kam Amelie wieder heraus und ging zurück zur Haltestelle.', camera: 'stationwalk', beat: 'station-exit', holdMs: reduceMotion ? 0 : 5900 },
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Zurück an der Haltestelle wartete Amelie auf den Bus. Gegenüber leuchtete die Tankstelle.', camera: 'wide' },
-  { kind: 'sound', speaker: 'Bushaltestelle · Geräusch', text: '♪ Autos rauschten vorbei. An der Haltestelle klapperte leise das Schild im Wind. ♪', camera: 'shelter' },
-  { kind: 'narration', speaker: 'Amelie · Gedanke', text: 'Auf der anderen Straßenseite tankte ein Mann ein Auto. Amelie sah ihm eine Weile zu.', camera: 'station' },
-  { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: 'Ein zweites Auto rollte an die Zapfsäule. Der Tankdeckel klickte, der Mitarbeiter winkte.', camera: 'cars' },
-  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ In der Ferne brummte ein Bus. Das Motorengeräusch kam immer näher. ♪', camera: 'busarrival', beat: 'bus-arriving', holdMs: reduceMotion ? 0 : 3300 },
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Der Bus hielt an der Haltestelle. Mit einem Zischen gingen die Türen auf.', camera: 'bus', beat: 'doors-open', holdMs: reduceMotion ? 0 : 1300 },
-  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie stieg ein und ging durch die offenen Türen.', camera: 'boarding', beat: 'boarding', holdMs: reduceMotion ? 0 : 1600 },
-  { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schoben sich zusammen und schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 3500 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie überquerte die Straße und ging in die Tankstelle.', camera: 'stationwalk', beat: 'station-entry', holdMs: reduceMotion ? 0 : 5900 },
+  { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: '♪ Die Türglocke klang. Papier raschelte. ♪', camera: 'storefront', beat: 'chocolate', holdMs: reduceMotion ? 0 : 1100 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Mit einem Schokoriegel kam Amelie wieder heraus.', camera: 'stationwalk', beat: 'station-exit', holdMs: reduceMotion ? 0 : 5900 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'An der Haltestelle wartete Amelie auf den Bus.', camera: 'wide' },
+  { kind: 'sound', speaker: 'Bushaltestelle · Geräusch', text: '♪ Der Abendwind strich leise über die Haltestelle. ♪', camera: 'shelter', holdMs: reduceMotion ? 0 : 2200 },
+  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ In der Ferne brummte ein Bus. Das Motorengeräusch kam näher. ♪', camera: 'busarrival', beat: 'bus-arriving', holdMs: reduceMotion ? 0 : 3300 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Der Bus hielt. Zischend öffneten sich die Türen.', camera: 'bus', beat: 'doors-open', holdMs: reduceMotion ? 0 : 1300 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie stieg ein.', camera: 'boarding', beat: 'boarding', holdMs: reduceMotion ? 0 : 1600 },
+  { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 3500 },
 ];
 let introTransitioning = false;
 const introFlow = makeDialogue(introDialogue, finishIntro);
@@ -151,6 +178,8 @@ function selectLevel() {
   notice = null;
   const intro = level === 'intro';
   const indoor = level === 'room';
+  audio.setScene(intro ? 'bedroom' : indoor ? 'room' : 'forest');
+  audio.setDucked(intro);
   stage.classList.toggle('intro-active', intro);
   get('location-name').textContent = intro ? 'Amelies Kinderzimmer' : indoor ? "Jan's Wohnzimmer" : selected.location;
   get('caption-name').textContent = intro ? 'Abendgeschichte' : indoor ? 'Bei Jan' : selected.short;
@@ -171,9 +200,15 @@ function finishIntro() {
   selectLevel();
   game?.resume();
 }
+function showBedroomLine(line) {
+  if (line.camera) game?.setIntroCamera(line.camera);
+}
 function showBusStopLine(line) {
   if (line.camera) game?.setIntroCamera(line.camera);
   if (line.beat) game?.setIntroBeat(line.beat);
+  if (line.beat === 'chocolate') audio.playCue('bell');
+  if (line.beat === 'doors-open' || line.beat === 'doors-closing') audio.playCue('door');
+  if (line.camera === 'shelter') audio.playCue('wind');
 }
 function enterBusStop() {
   if (level !== 'intro') return;
@@ -183,6 +218,8 @@ function enterBusStop() {
   setTimeout(() => {
     if (level !== 'intro') return;
     game?.setIntroScene('bus-stop');
+    audio.setScene('bus');
+    audio.setDucked(true);
     get('location-name').textContent = 'Bushaltestelle';
     get('caption-name').textContent = 'Unterwegs zu Jan';
     get('level-name').textContent = 'BUSFAHRT';
@@ -205,6 +242,7 @@ function beginIntro() {
   introFlow.start(bedroomStory, {
     onComplete: enterBusStop,
     onSkip: finishIntro,
+    onLine: showBedroomLine,
     nextLabel: 'Zur Bushaltestelle',
     heading: 'ABENDGESCHICHTE AUS DER TONIEBOX',
     scene: 'bedroom',
@@ -240,6 +278,7 @@ try {
     onHandheld: openHandheld,
     onPickup: (id) => {
       if (!collectItem(progress, id)) return;
+      audio.playCue('pickup');
       save();
       refreshFinds();
       showNotice(`${items[id].name} eingesammelt.`, 'NEU IM RUCKSACK');
@@ -350,6 +389,7 @@ connectGamepadDialogs({
   hint: get('inventory-gamepad-hint'),
   onMenu: openMenu,
   isBlocked: () => handheld.open,
+  onInteract: () => { audio.unlock(); },
 });
 document.addEventListener('keydown', (event) => {
   if (handheld.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
