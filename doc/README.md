@@ -1,6 +1,6 @@
 # Amelie · Entwicklungsdokumentation
 
-Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Die kurze Spielbeschreibung und die aktuelle Steuerung stehen in der [Projekt-README](../README.md). Ein neues Spiel beginnt mit einem Märchen im prozeduralen Kinderzimmer. Danach wabert die Szene zu einer Bushaltestelle gegenüber einer Tankstelle; Amelie kauft dort erst einen Schokoriegel und wartet dann auf den Bus. Vorhandene Spielstände starten weiterhin am gespeicherten Schauplatz.
+Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Spielbeschreibung, Steuerung und ein Ablaufdiagramm der Wohnzimmerquest stehen in der [Projekt-README](../README.md). Ein neues Spiel beginnt mit einem Märchen im Kinderzimmer und führt Amelie über Bushaltestelle, Zugfahrt und Zirndorf Kneippallee in Jan's Wohnzimmer. Vorhandene Spielstände starten weiterhin am gespeicherten Schauplatz.
 
 ## Voraussetzungen
 
@@ -103,6 +103,9 @@ src/
   bus-stop.js              prozedurale Bushaltestelle, Tankstelle, Figuren und Bus
   train-station.js         prozedurale Bahnsteige und einfahrender Zug
   train-car.js             Zugabteil mit vorbeiziehender Landschaft
+  scenes/
+    heimscheisserCutscene.js  Ablauf der Wohnzimmer-Cutscene und Dialoge
+    surveillanceCanvas.js     prozedurales Überwachungsvideo auf der Leinwand
   dialogue.js              Dialogzeilen für Erzählung, Geräusche und Gedanken
   audio.js                 prozedurale Musik, Geräusche und Toneinstellungen
   room-layout.js           Möbelpositionen, Raumgrenzen und Kollisionsflächen
@@ -125,6 +128,7 @@ test/
   movement.test.js         Bewegung und Touch-Laufziele
   navigation.test.js       Wege und Kollisionen
   progress.test.js         Fundstücke, Ausrüstung und Spielfortschritt
+  room-story.test.js       Erreichbarkeit von Wohnzimmer- und Questinteraktionen
   save-slots.test.js       drei Speicherplätze und Altstandmigration
   blocks.test.js           Tetris-Regeln
 public/                    statische, veröffentlichbare Assets
@@ -167,6 +171,8 @@ Die drei Speicherplätze liegen in `localStorage` des Browsers. Der Fortschritt 
 **Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück und zeigt das Kinderzimmer-Intro. Nach der Bushaltestelle sieht Amelie den Zug einfahren. Sie schaut im Abteil aus dem Fenster und steigt in Zirndorf Kneippallee aus. Danach blendet das Spiel in Jan's Wohnzimmer über. Auch beim Überspringen beginnt das neue Spiel dort. Die anderen zwei Speicherplätze bleiben unberührt. Vorhandene Spielstände mit Schauplatzangabe starten weiterhin direkt dort; ältere Stände ohne Schauplatzangabe starten im Funkenwald.
 
 Frühere Versionen speicherten einen einzelnen Stand direkt unter `amelie-funkenwald-v1`. Beim ersten Start mit dem neuen Format wird dieser alte Stand in **Speicherplatz 1** übernommen. Änderungen an gespeicherten Feldern, Gegenstands-IDs oder Ausrüstung müssen weiter migrierbar bleiben. `test/save-slots.test.js` prüft Slots und Altstandübernahme; `test/progress.test.js` prüft Fortschritt, Ausrüstung und Speichern/Wiederherstellen.
+
+Der Wohnzimmerfortschritt liegt pro Spielstand in `story`: `introduced` merkt die bestätigte Ankunft, `hasLaptop` den Fund und `cutsceneCompleted` den bestätigten Abschluss. `janLaptop` ist ein nicht ausrüstbarer Questgegenstand. Alte Stände ohne diese Felder bleiben ladbar; der Abschluss setzt den Laptopbesitz voraus. Wird eine Cutscene vor der Schlussbestätigung unterbrochen, kann sie mit dem gespeicherten Laptop am Dock erneut begonnen werden. `test/room-story.test.js` prüft zusätzlich, dass die neuen Aktionspunkte und bestehende Interaktionen von der Raum-Startposition erreichbar sind.
 
 Der lokale Spielstand gehört zum jeweiligen Browser-Origin. `localhost:5173` und ein von Vite ausgewählter anderer Port haben getrennten Browser-Speicher.
 
