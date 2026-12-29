@@ -13,7 +13,8 @@ function directionOf(gamepad) {
   return Math.abs(y) >= Math.abs(x) ? Math.sign(y) : Math.sign(x);
 }
 
-export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked }) {
+export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, isBlocked }) {
+  const dialogs = [inventory, menu, intro].filter(Boolean);
   let frame = 0;
   let activeIndex = -1;
   let previousConfirm = false;
@@ -23,13 +24,14 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
   let nextRepeatAt = 0;
 
   function clearFocus() {
-    for (const dialog of [inventory, menu]) {
+    for (const dialog of dialogs) {
       for (const element of dialog.querySelectorAll('.gamepad-focus')) element.classList.remove('gamepad-focus');
     }
   }
 
   function firstAction(dialog) {
     if (dialog === inventory) return dialog.querySelector('#bag-items button[data-item]') ?? dialog.querySelector('.close-button');
+    if (dialog === intro) return dialog.querySelector('[data-dialogue-next]') ?? dialog.querySelector('[data-dialogue-skip]');
     return dialog.querySelector('.level-option[aria-pressed="true"]') ?? dialog.querySelector('.level-option') ?? dialog.querySelector('.close-button');
   }
 
@@ -69,6 +71,11 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
     }
   }
 
+  function closeDialog(dialog) {
+    if (dialog === intro) dialog.querySelector('[data-dialogue-skip]')?.click();
+    else dialog.close();
+  }
+
   function resetButtons() {
     previousConfirm = false;
     previousCancel = false;
@@ -103,15 +110,15 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
     previousMenu = menuButton;
 
     if (isBlocked()) { heldDirection = 0; return; }
-    const activeDialog = inventory.open ? inventory : menu.open ? menu : null;
+    const activeDialog = inventory.open ? inventory : menu.open ? menu : intro?.open ? intro : null;
     if (menuPressed) {
       heldDirection = 0;
-      if (activeDialog) activeDialog.close();
+      if (activeDialog) closeDialog(activeDialog);
       else { onMenu(); if (menu.open) focusFirstAction(menu); }
       return;
     }
     if (!activeDialog) { heldDirection = 0; return; }
-    if (cancelPressed) { activeDialog.close(); heldDirection = 0; return; }
+    if (cancelPressed) { closeDialog(activeDialog); heldDirection = 0; return; }
     if (confirmPressed) activateFocus(activeDialog);
 
     const direction = directionOf(gamepad);
@@ -145,7 +152,7 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
     else updateAvailability();
   }
 
-  for (const dialog of [inventory, menu]) {
+  for (const dialog of dialogs) {
     dialog.addEventListener('close', clearFocus);
     dialog.addEventListener('pointerdown', clearFocus);
     dialog.addEventListener('keydown', clearFocus);
@@ -157,7 +164,7 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
 
   return () => {
     stopPolling();
-    for (const dialog of [inventory, menu]) {
+    for (const dialog of dialogs) {
       dialog.removeEventListener('close', clearFocus);
       dialog.removeEventListener('pointerdown', clearFocus);
       dialog.removeEventListener('keydown', clearFocus);

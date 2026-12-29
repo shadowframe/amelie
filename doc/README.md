@@ -1,6 +1,6 @@
 # Amelie · Entwicklungsdokumentation
 
-Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Die kurze Spielbeschreibung und die aktuelle Steuerung stehen in der [Projekt-README](../README.md).
+Diese Anleitung richtet sich an Entwicklerinnen und Entwickler, die das Spiel lokal starten, ändern, testen oder mit **OMP** als Coding-Agent weiterentwickeln möchten. Die kurze Spielbeschreibung und die aktuelle Steuerung stehen in der [Projekt-README](../README.md). Ein neues Spiel beginnt mit einem Märchen im prozeduralen Kinderzimmer. Danach wabert die Szene zu einer Bushaltestelle gegenüber einer Tankstelle; vorhandene Spielstände starten weiterhin am gespeicherten Schauplatz.
 
 ## Voraussetzungen
 
@@ -97,8 +97,11 @@ Die Regeln in `AGENTS.md` sind die erste Anlaufstelle: Tests mit `npm test`, Bui
 ```text
 index.html                 UI-Grundgerüst und Dialoge
 src/
-  main.js                  verbindet Spiel, Quests, Inventar und Dialoge
+  main.js                  verbindet Spiel, Quests, Inventar, Dialoge und Intro
   game.js                  Schauplatzwechsel, Eingaben und Interaktionsnähe
+  intro-room.js            prozedurales Kinderzimmer für das Spielintro
+  bus-stop.js              prozedurale Bushaltestelle, Tankstelle, Figuren und Bus
+  dialogue.js              Dialogzeilen für Erzählung, Geräusche und Gedanken
   room-layout.js           Möbelpositionen, Raumgrenzen und Kollisionsflächen
   room.js                  sichtbare Modelle des Wohnzimmers
   world.js                 Waldszene und Weltobjekte
@@ -110,7 +113,7 @@ src/
   progress.js              Inventarbesitz, Ausrüstung und Fortschritt
   save-slots.js            drei lokale Speicherplätze und Altstandmigration
   inventory-view.js        Inventaroberfläche
-  gamepad-dialogs.js       Joypad-Navigation in Dialogen
+  gamepad-dialogs.js       Joypad-Navigation in Menü, Inventar und Intro
   blocks.js                unabhängige Tetris-Regeln
   handheld.js              Game-Boy-Oberfläche und Spielablauf
   style.css                allgemeine Oberfläche
@@ -137,12 +140,12 @@ Wichtige Grenzen beim Ändern:
 
 ## Oberfläche und Steuerung prüfen
 
-Für Änderungen am DOM, an CSS oder an Dialogen `npm run dev` starten und die tatsächliche Oberfläche im Browser öffnen. Mindestens Desktopbreite und eine schmale Touch-Ansicht prüfen. Änderungen an Eingaben zusätzlich mit der betroffenen Eingabeart testen: Tastatur, Touch/Maus und – sofern verfügbar – ein Joypad mit Standardbelegung.
+Für Änderungen am DOM, an CSS oder an Dialogen `npm run dev` starten und die tatsächliche Oberfläche im Browser öffnen. Mindestens Desktopbreite und eine schmale Touch-Ansicht prüfen. Das neue Spiel beginnt in Amelies Kinderzimmer; Geräusche, Märchenerzählung und Amelies Gedanken erscheinen als Dialogtext. Anschließend wabert der Traum zur Bushaltestelle: während Amelie wartet, wechseln die Kameraperspektiven; NPC und Autos an der Tankstelle bewegen sich, der Bus kommt an, Amelie steigt ein und die Türen schließen. Im Intro mit **Enter / A / ×** weitergehen und mit **Esc / B / ○** überspringen. Änderungen an Eingaben zusätzlich mit der betroffenen Eingabeart testen: Tastatur, Touch/Maus und – sofern verfügbar – ein Joypad mit Standardbelegung.
 
 Aktuelle Bedienung im Überblick:
 
 - **M** oder die Schaltfläche im Spielfenster öffnet das Spielmenü; **Esc** schließt es.
-- **I** öffnet das Inventar; **E** interagiert in der Welt. Im Menü wählt **A / ×**, **B / ○** schließt; Steuerkreuz oder linker Stick bewegt den Fokus.
+- **I** öffnet das Inventar; **E** interagiert in der Welt. Im Menü wählt **A / ×**, **B / ○** schließt; im Intro geht es mit **A / ×** weiter und **B / ○** überspringt. Steuerkreuz oder linker Stick bewegt den Fokus.
 - Bei Standard-Gamepads öffnet **Menü/Start** das Spielmenü; im Inventar schließt dieselbe Taste den Dialog. Der linke Stick bzw. das Steuerkreuz bewegt Amelie, **L3** lässt sie rennen.
 - Im Wohnzimmer führen Klicks und Berührungen um Möbel herum; gedrückt halten startet nach kurzer Zeit das Rennen.
 
@@ -150,7 +153,7 @@ Aktuelle Bedienung im Überblick:
 
 Die drei Speicherplätze liegen in `localStorage` des Browsers. Der Fortschritt wird automatisch im aktiven Platz gespeichert. Im Menü kann ein anderer Platz beschrieben oder geladen werden; nach dem Laden wird dieser zum aktiven Autosave-Platz.
 
-**Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück. Die anderen zwei Speicherplätze bleiben unberührt. So startet ein neues Spiel nicht versehentlich über einem anderen gespeicherten Stand.
+**Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück und zeigt das Kinderzimmer-Intro. Nach der Bushaltestelle und dem Schließen der Bustüren beginnt der Funkenwald. Die anderen zwei Speicherplätze bleiben unberührt. Vorhandene Spielstände mit Schauplatzangabe starten weiterhin direkt dort; ältere Stände ohne Schauplatzangabe starten im Funkenwald.
 
 Frühere Versionen speicherten einen einzelnen Stand direkt unter `amelie-funkenwald-v1`. Beim ersten Start mit dem neuen Format wird dieser alte Stand in **Speicherplatz 1** übernommen. Änderungen an gespeicherten Feldern, Gegenstands-IDs oder Ausrüstung müssen weiter migrierbar bleiben. `test/save-slots.test.js` prüft Slots und Altstandübernahme; `test/progress.test.js` prüft Fortschritt, Ausrüstung und Speichern/Wiederherstellen.
 
