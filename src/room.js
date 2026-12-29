@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { floorBands, furniture, roomBounds, roomPlan } from './room-layout.js';
+import { floorBands, furniture, roomBounds, roomPlan, tabletopGameBoy } from './room-layout.js';
 
 const wood = ['#805237', '#87573a', '#8e5d3e', '#935e3d', '#996347', '#a16b4b', '#a37051'];
 const walnut = '#67432f';
@@ -190,6 +190,21 @@ export function makeRoom() {
   box(table.x - .127, .579, table.z - .331, .263, .018, .365, '#ded4be', 'trim', .113);
   box(table.x - .12, .593, table.z - .34, .27, .009, .38, '#6d8881', 'trim', .113);
 
+  const pocketAngle = -.23;
+  const pocketSin = Math.sin(pocketAngle), pocketCos = Math.cos(pocketAngle);
+  const pocketBox = (x, y, z, w, h, d, color, kind) =>
+    box(tabletopGameBoy.x + x * pocketCos + z * pocketSin, tabletopGameBoy.y + y,
+      tabletopGameBoy.z + z * pocketCos - x * pocketSin, w, h, d, color, kind, pocketAngle);
+  pocketBox(0, .036, 0, .326, .072, .523, '#bdbbb6', 'soft');
+  pocketBox(0, .072, -.083, .267, .024, .226, '#53596a', 'soft');
+  pocketBox(0, .087, -.083, .168, .009, .137, '#98ad56', 'glow');
+  pocketBox(-.106, .09, -.113, .024, .009, .025, '#aa444b', 'glow');
+  pocketBox(-.081, .079, .102, .095, .015, .034, '#31333c', 'trim');
+  pocketBox(-.081, .079, .102, .034, .015, .095, '#31333c', 'trim');
+  pocketBox(.059, .082, .127, .045, .023, .046, '#77345b', 'soft');
+  pocketBox(.112, .082, .094, .045, .023, .046, '#9d4c76', 'soft');
+  for (let i = 0; i < 4; i++) pocketBox(.058 + i * .019, .073, .208, .008, .004, .031, '#777582', 'trim');
+
   // The kitchen turns away from the screen wall: a short microwave run, then
   // the longer sink run along the outside wall. The hob belongs on the island.
   function cabinetRun(run, main) {
@@ -257,22 +272,25 @@ export function makeRoom() {
   cabinetRun(furniture.kitchenSide, false);
 
   const island = furniture.island;
-  box(island.x, .078, island.z, island.w - .22, .155, island.d - .20, '#554740', 'soft');
-  box(island.x, .574, island.z, island.w - .12, .914, island.d - .12, paper, 'soft');
-  box(island.x, 1.058, island.z, island.w, .138, island.d, '#8e6344', 'soft');
-  box(island.x, 1.123, island.z, island.w - .042, .023, island.d - .034, '#b0835e', 'soft');
-  const hobX = island.x + .39, hobZ = island.z - .09;
-  box(hobX, 1.142, hobZ, .97, .024, .67, '#292b2b', 'soft');
+  const { d: width, w: depth } = island;
+  const islandBox = (x, y, z, w, h, d, color, kind) =>
+    box(island.x - z, y, island.z + x, w, h, d, color, kind, -Math.PI / 2);
+  islandBox(0, .078, 0, width - .22, .155, depth - .20, '#554740', 'soft');
+  islandBox(0, .574, 0, width - .12, .914, depth - .12, paper, 'soft');
+  islandBox(0, 1.058, 0, width, .138, depth, '#8e6344', 'soft');
+  islandBox(0, 1.123, 0, width - .042, .023, depth - .034, '#b0835e', 'soft');
+  const hobX = .39, hobZ = -.09;
+  islandBox(hobX, 1.142, hobZ, .97, .024, .67, '#292b2b', 'soft');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = hobX + sx * .215, z = hobZ + sz * .15;
-    box(x, 1.157, z, .265, .010, .247, '#676764', 'trim');
-    box(x, 1.166, z, .225, .010, .207, '#343636', 'soft');
+    islandBox(x, 1.157, z, .265, .010, .247, '#676764', 'trim');
+    islandBox(x, 1.166, z, .225, .010, .207, '#343636', 'soft');
   }
-  box(hobX + .36, 1.161, hobZ + .268, .073, .012, .035, '#bc856e', 'trim');
-  box(hobX, 2.73, hobZ, 1.01, .235, .62, '#e8e1d4', 'soft');
-  box(hobX, 2.583, hobZ, .85, .061, .501, '#a39d92', 'trim');
-  box(hobX, 2.55, hobZ, .59, .018, .075, '#ffdead', 'glow');
-  box(hobX, 2.98, hobZ, .49, .393, .365, '#dbd3c6', 'soft');
+  islandBox(hobX + .36, 1.161, hobZ + .268, .073, .012, .035, '#bc856e', 'trim');
+  islandBox(hobX, 2.73, hobZ, 1.01, .235, .62, '#e8e1d4', 'soft');
+  islandBox(hobX, 2.583, hobZ, .85, .061, .501, '#a39d92', 'trim');
+  islandBox(hobX, 2.55, hobZ, .59, .018, .075, '#ffdead', 'glow');
+  islandBox(hobX, 2.98, hobZ, .49, .393, .365, '#dbd3c6', 'soft');
 
   function plant(x, y, z, size, height, potColor) {
     const pot = size * .82, potH = size * .79;

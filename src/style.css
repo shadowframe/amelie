@@ -47,6 +47,9 @@ h1 em{font-weight:600;color:#3d7556;letter-spacing:-.073em}
 .loot-labels{position:absolute;inset:0;pointer-events:none;z-index:2}
 .loot-label{position:absolute;top:0;left:0;display:flex;align-items:center;gap:5px;max-width:145px;min-height:27px;padding:4px 8px;border:1px solid color-mix(in srgb,var(--loot-color) 56%,transparent);border-radius:8px;background:#142b24ed;color:#fff8e6;font-size:10px;font-weight:700;line-height:1.15;box-shadow:0 2px 8px #13291e6b;pointer-events:auto;touch-action:manipulation;white-space:nowrap}
 .loot-label[hidden]{display:none}
+.tabletop-game-boy{--loot-color:#d0c4f6;z-index:2;background:#272839ed}
+.tabletop-game-boy:hover,.tabletop-game-boy:focus-visible{background:#3a3753}
+.tabletop-game-boy [data-icon]{width:14px;height:14px}
 .loot-label::after{content:'';position:absolute;top:100%;left:50%;width:1px;height:7px;background:var(--loot-color);opacity:.85}
 .loot-label svg{width:13px;height:13px;flex:none;color:var(--loot-color)}
 .loot-label:hover,.loot-label:focus-visible{background:#30483a;border-color:var(--loot-color)}

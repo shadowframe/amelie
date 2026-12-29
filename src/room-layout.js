@@ -26,10 +26,15 @@ export const furniture = {
   speaker: { x: 2.89, z: 1.14, w: .57, d: .50 },
   kitchen: { x: 5.87, z: 4.18, w: 1.26, d: 3.92 },
   kitchenSide: { x: 4.58, z: 2.06, w: 1.82, d: .96 },
-  island: { x: 2.95, z: 4.22, w: 2.53, d: 1.42 },
+  island: { x: 2.95, z: 4.22, w: 1.42, d: 2.53 },
   plantShelf: { x: -5.63, z: 1.38, w: .62, d: 1.01 },
   entrySeat: { x: -5.41, z: 2.75, w: .84, d: .96 },
   planter: { x: 2.98, z: -3.00, w: .69, d: .58 },
+};
+
+export const tabletopGameBoy = {
+  x: furniture.table.x + .07, y: .559, z: furniture.table.z + .23,
+  approach: { x: furniture.table.x + furniture.table.w / 2 + .63, z: furniture.table.z + .23, reach: .95 },
 };
 
 function footprint(x0, x1, z0, z1) {

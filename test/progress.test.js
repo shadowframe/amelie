@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from '../src/progress.js';
 import { dropsByWorld, pickupAt, pickupRadius } from '../src/items.js';
 import { bounds, spawn } from '../src/variants.js';
-import { aquariumPoint, roomBounds, roomObstacles, roomSpawn } from '../src/room-layout.js';
+import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, tabletopGameBoy } from '../src/room-layout.js';
 import { makeNavigation } from '../src/navigation.js';
 
 test('nearby, reachable loot can be collected once and does not apply itself as equipment', () => {
@@ -22,10 +22,10 @@ test('nearby, reachable loot can be collected once and does not apply itself as 
   assert.deepEqual(progress.equipped, { hand: null, back: null, feet: null, accessory: null });
 });
 
-test('the room pickups and the aquarium interaction can be reached from the entry', () => {
+test('the room pickups, aquarium and Game Boy can be reached from the entry', () => {
   const nav = makeNavigation(roomBounds, roomObstacles);
   const [aquaPin, shoes] = dropsByWorld.room;
-  for (const target of [aquaPin, shoes, aquariumPoint]) {
+  for (const target of [aquaPin, shoes, aquariumPoint, tabletopGameBoy.approach]) {
     const destination = nav.route(roomSpawn, target).at(-1);
     assert.ok(destination);
     assert.ok(Math.hypot(destination.x - target.x, destination.z - target.z) < .1);

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f7ef" />
     <meta name="description" content="Ein kleines Voxel-Rollenspiel über Amelie und ihren ersten Zauber." />
-    <link rel="icon" type="image/svg+xml" href="/spark.svg" />
+    <link rel="icon" type="image/svg+xml" href="./spark.svg" />
     <title>Amelie · Der erste Funke</title>
   </head>
   <body>
@@ -33,6 +33,7 @@
           <div class="stage" id="stage">
             <div id="viewport" class="viewport"></div>
             <div id="loot-labels" class="loot-labels" role="group" aria-label="Fundstücke in der Nähe"></div>
+            <button type="button" class="loot-label tabletop-game-boy" id="tabletop-game-boy" aria-haspopup="dialog" aria-label="Game Boy auf dem Tisch spielen" hidden><span data-icon="gamepad"></span> Game Boy</button>
             <div class="stage-top">
               <div class="location"><span class="location-icon" data-icon="pin"></span><div><span class="location-kicker">DU BIST HIER</span><strong id="location-name">Die Sonnenlichtung</strong></div></div>
               <button type="button" class="stage-button fullscreen" id="fullscreen" aria-label="Vollbild" title="Vollbild"><span data-icon="expand"></span></button>
@@ -73,6 +74,7 @@
         <ul id="bag-items" class="bag-items"></ul>
       </section>
     </dialog>
-    <script type="module" src="/src/main.js"></script>
+    <dialog id="handheld" aria-labelledby="handheld-title"></dialog>
+    <script type="module" src="./src/main.js"></script>
   </body>
 </html>

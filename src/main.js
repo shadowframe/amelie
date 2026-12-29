@@ -1,6 +1,7 @@
 import './style.css';
 import { icon, portrait } from './art.js';
 import { makeGame } from './game.js';
+import { makeHandheld } from './handheld.js';
 import { makeInventoryView } from './inventory-view.js';
 import { dropsByWorld, items } from './items.js';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from './progress.js';
@@ -14,13 +15,15 @@ try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { saved = nu
 let selected = variants.find((variant) => variant.id === saved?.variant) ?? variants[0];
 let level = saved?.level === 'room' ? 'room' : 'forest';
 const progress = restoreProgress(saved);
-let nearAction = false;
+let nearAction = null;
 let notice = null;
 let noticeTimer;
 let game;
 const stage = get('stage');
 const spell = get('spell');
 const inventory = get('inventory');
+const handheld = get('handheld');
+const minigame = makeHandheld(handheld);
 const variantList = get('variants');
 const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
@@ -41,11 +44,15 @@ function refreshQuest() {
   const { discovered, equipped } = progress;
   const indoor = level === 'room';
   const canCast = equipped.hand === 'firstWand';
-  const action = indoor ? 'Aquarium beobachten' : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
+  const playingNearby = nearAction === 'handheld';
+  const action = indoor
+    ? playingNearby ? 'Tetris auf dem Game Boy spielen' : nearAction === 'aquarium' ? 'Aquarium beobachten' : 'Im Wohnzimmer interagieren'
+    : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
   const title = indoor ? 'AMELIES WOHNZIMMER' : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
   const roomComplete = indoor && dropsByWorld.room.every(({ id }) => progress.owned.has(id));
   const text = indoor
-    ? (nearAction ? 'Beobachte die Fische mit E.' : roomComplete ? 'Alle Fundstücke im Wohnzimmer gefunden.' : 'Entdecke die leuchtenden Fundstücke.')
+    ? (playingNearby ? 'Spiele Tetris am Game Boy mit E.' : nearAction === 'aquarium' ? 'Beobachte die Fische mit E.'
+      : roomComplete ? 'Alle Fundstücke im Wohnzimmer gefunden.' : 'Entdecke die leuchtenden Fundstücke.')
     : !discovered
       ? (nearAction ? 'Untersuche den Stein mit E.' : 'Finde den leuchtenden Stein.')
       : (canCast ? 'Leertaste: einen Funken zaubern.' : 'Lege den Haselstab im Inventar an.');
@@ -53,10 +60,10 @@ function refreshQuest() {
   get('quest-text').textContent = notice?.text ?? text;
   spell.title = action;
   spell.setAttribute('aria-label', action);
-  spell.dataset.ready = String(!indoor && discovered ? canCast : nearAction);
+  spell.dataset.ready = String(!indoor && discovered ? canCast : Boolean(nearAction));
   spell.querySelector('kbd').textContent = !indoor && discovered ? '␣' : 'E';
   const actionIcon = spell.querySelector('[data-icon]');
-  const iconName = indoor ? 'fish' : 'wand';
+  const iconName = indoor ? playingNearby ? 'gamepad' : nearAction === 'aquarium' ? 'fish' : 'pointer' : 'wand';
   if (actionIcon.dataset.icon !== iconName) {
     actionIcon.dataset.icon = iconName;
     actionIcon.innerHTML = icon(iconName);
@@ -81,7 +88,7 @@ function syncOutfitButtons() {
   for (const button of variantList.children) button.setAttribute('aria-pressed', String(button.dataset.variant === selected.id));
 }
 function selectLevel() {
-  nearAction = false;
+  nearAction = null;
   notice = null;
   const indoor = level === 'room';
   get('location-name').textContent = indoor ? 'Amelies Wohnzimmer' : selected.location;
@@ -123,7 +130,9 @@ for (const button of levelButtons) button.addEventListener('click', () => {
 });
 try {
   game = makeGame(get('viewport'), get('loot-labels'), {
-    onProximity: (near) => { nearAction = near; refreshQuest(); },
+    handheldButton: get('tabletop-game-boy'),
+    onNearbyAction: (near) => { nearAction = near; refreshQuest(); },
+    onHandheld: openHandheld,
     onPickup: (id) => {
       if (!collectItem(progress, id)) return;
       save();
@@ -138,10 +147,18 @@ try {
 }
 selectLevel();
 
+function openHandheld() {
+  game.pause();
+  notice = null;
+  refreshQuest();
+  minigame.open();
+}
+handheld.addEventListener('close', () => game?.resume());
 function useWorldAction() {
   if (!game) return;
   if (level === 'room') {
-    if (!nearAction) { showNotice('Geh näher ans Aquarium.'); return; }
+    if (nearAction === 'handheld') { openHandheld(); return; }
+    if (nearAction !== 'aquarium') { showNotice('Geh zum Game Boy oder zum Aquarium.'); return; }
     game.inspectAquarium();
     showNotice('Die Fische ziehen einen Kreis.', 'AM AQUARIUM');
     return;
@@ -168,7 +185,7 @@ function openInventory() {
 }
 get('inventory-open').addEventListener('click', openInventory);
 document.addEventListener('keydown', (event) => {
-  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (handheld.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (target.isContentEditable || target.matches?.('input, textarea, select')) return;
   if (event.code === 'KeyI') {
@@ -204,7 +221,7 @@ fullscreen.addEventListener('click', async () => {
 });
 document.addEventListener('fullscreenchange', refreshFullscreen);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !inventory.open && stage.classList.contains('expanded')) {
+  if (event.key === 'Escape' && !inventory.open && !handheld.open && stage.classList.contains('expanded')) {
     stage.classList.remove('expanded');
     refreshFullscreen();
   }

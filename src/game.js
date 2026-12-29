@@ -5,13 +5,13 @@ import { makeWorld } from './world.js';
 import { clampPoint, move } from './movement.js';
 import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
-import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme } from './room-layout.js';
+import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
 
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
+export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, onHandheld, onPickup }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -29,7 +29,9 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   const forward = new THREE.Vector3(-offset.x, 0, -offset.z).normalize();
   const indoorNavigation = makeNavigation(roomBounds, roomObstacles);
   const target = new THREE.Vector3();
-  const runePoint = { ...rune, reach: runeReach };
+  const forestActions = [{ ...rune, reach: runeReach, id: 'rune' }];
+  const roomActions = [{ ...tabletopGameBoy.approach, id: 'handheld' }, { ...aquariumPoint, id: 'aquarium' }];
+  const projectedHandheld = new THREE.Vector3();
   const sun = new THREE.DirectionalLight();
   sun.position.set(-6.5, 13, 5);
   sun.castShadow = true;
@@ -71,9 +73,9 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   let castOriginX = 0, castOriginZ = 0;
   let world, loot, character, travel = null, activePointer = null, pointerSince = 0;
   let indoor = false;
-  let playBounds = bounds, start = spawn, actionPoint = runePoint;
+  let playBounds = bounds, start = spawn, actions = forestActions;
   let width = 0, height = 0, aspect = 1.6;
-  let isNear = false;
+  let nearbyAction = null;
   let angle = .34;
   let previous = performance.now();
   const keys = new Set();
@@ -133,7 +135,8 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     indoor = level === 'room';
     playBounds = indoor ? roomBounds : bounds;
     start = indoor ? roomSpawn : spawn;
-    actionPoint = indoor ? aquariumPoint : runePoint;
+    actions = indoor ? roomActions : forestActions;
+    handheldButton.hidden = true;
     offset.set(indoor ? -5.15 : 5.5, indoor ? 11.9 : 8.4, indoor ? 17.9 : 12.1);
     right.set(offset.z, 0, -offset.x).normalize();
     forward.set(-offset.x, 0, -offset.z).normalize();
@@ -159,7 +162,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     fxMaterial.color.set(theme.magic);
     markerMaterial.color.set(indoor ? '#ffdf9a' : theme.magic);
     stop();
-    isNear = false;
+    nearbyAction = null;
     castTime = -Infinity;
     resize();
     frameCamera(0);
@@ -173,11 +176,27 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     keys.clear();
     cancelTravel();
   }
-  function beginTravel(destination, heldSince) {
+  function beginTravel(destination, heldSince, onArrive) {
     const path = indoor
       ? indoorNavigation.route(character.root.position, destination)
       : [clampPoint(destination.x, destination.z, playBounds)];
-    travel = path.length ? { ...path[0], path, index: 0, heldSince } : null;
+    travel = path.length ? { ...path[0], path, index: 0, heldSince, onArrive } : null;
+  }
+  handheldButton.addEventListener('click', () => {
+    stop();
+    viewport.focus({ preventScroll: true });
+    if (nearbyAction === 'handheld') onHandheld();
+    else beginTravel(tabletopGameBoy.approach, null, onHandheld);
+  });
+  function projectHandheld() {
+    projectedHandheld.set(tabletopGameBoy.x, tabletopGameBoy.y + .40, tabletopGameBoy.z).project(camera);
+    const x = (1 + projectedHandheld.x) * width / 2;
+    const y = (1 - projectedHandheld.y) * height / 2;
+    handheldButton.hidden = x < 42 || x > width - 42 || y < 32 || y > height - 19;
+    if (!handheldButton.hidden) {
+      const transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
+      if (handheldButton.style.transform !== transform) handheldButton.style.transform = transform;
+    }
   }
   function pointAt(event) {
     const rect = viewport.getBoundingClientRect();
@@ -230,7 +249,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     castOriginX = fromRune ? rune.x : character.root.position.x;
     castOriginZ = fromRune ? rune.z - .28 : character.root.position.z;
   }
-  renderer.setAnimationLoop((now) => {
+  function frame(now) {
     if (!character) return;
     const dt = Math.min(Math.max(0, (now - previous) / 1000), .05);
     previous = now;
@@ -242,11 +261,13 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     }
     position.x = next.x;
     position.z = next.z;
+    let onArrive;
     if (travel && position.x === travel.x && position.z === travel.z && travel.index + 1 < travel.path.length) {
       const waypoint = travel.path[++travel.index];
       travel.x = waypoint.x;
       travel.z = waypoint.z;
     } else if (next.clearTravel) {
+      onArrive = travel?.onArrive;
       travel = null;
     }
     if (next.facing !== null) angle = next.facing;
@@ -257,8 +278,13 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     const destination = travel?.path.at(-1);
     marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
     if (marker.visible) marker.position.set(destination.x, .026, destination.z);
-    const near = (actionPoint.x - position.x) ** 2 + (actionPoint.z - position.z) ** 2 < actionPoint.reach ** 2;
-    if (near !== isNear) { isNear = near; onProximity(near); }
+    let near = null;
+    for (const action of actions) {
+      if ((action.x - position.x) ** 2 + (action.z - position.z) ** 2 >= action.reach ** 2) continue;
+      near = action.id;
+      break;
+    }
+    if (near !== nearbyAction) { nearbyAction = near; onNearbyAction(near); }
     const found = loot.collect(position, now);
     if (found) onPickup(found);
     burst.visible = age >= 0 && age < 1.15;
@@ -273,8 +299,20 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     }
     world.animate(reducedMotion ? 0 : now / 1000);
     frameCamera(dt);
+    if (indoor) projectHandheld();
     loot.animate(now, !reducedMotion, camera, width, height);
     renderer.render(scene, camera);
-  });
-  return { select, stop, cast, setOutfit, inspectAquarium: () => { if (indoor) world.inspect(); }, equip: (equipped) => character.equip(equipped) };
+    // Pause outside Three's frame callback, after it queues its next frame.
+    if (near === 'handheld' && onArrive) queueMicrotask(onArrive);
+  }
+  function pause() {
+    stop();
+    renderer.setAnimationLoop(null);
+  }
+  function resume() {
+    previous = performance.now();
+    renderer.setAnimationLoop(frame);
+  }
+  resume();
+  return { select, stop, pause, resume, cast, setOutfit, inspectAquarium: () => { if (indoor) world.inspect(); }, equip: (equipped) => character.equip(equipped) };
 }

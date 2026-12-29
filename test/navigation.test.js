@@ -68,6 +68,18 @@ test('finds a route from the kitchen aisle around the divider into the hall', ()
   clearsRoute(kitchenAisle, route);
 });
 
+test('the turned island blocks its front end but leaves the front aisle walkable', () => {
+  const edge = roomBounds.maxZ - radius;
+  const start = { x: 2.95, z: edge };
+  const stopped = navigation.slide(start, { x: start.x, z: 4.22 }, {});
+  assert.ok(stopped.z > 5.7);
+  clear(stopped);
+  const target = { x: 4.35, z: 6.05 };
+  const route = navigation.route(start, target);
+  assert.deepEqual(route, [target]);
+  clearsRoute(start, route);
+});
+
 test('snaps clicks outside the cutaway floor to its front or screen-side edge', () => {
   const outside = { x: -.20, z: 100 };
   const frontRoute = navigation.route(roomSpawn, outside);

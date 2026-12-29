@@ -14,7 +14,8 @@ Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test
 - **Touch oder Maus:** Tippen oder klicken, um zum Zielfeld zu gehen. Gedrückt halten, um nach kurzer Zeit zu rennen. Beim Loslassen geht Amelie zum gewählten Ziel weiter.
 - **Fundstücke:** Schwebende Gegenstände mit Leuchtring, Funken und Namensschild lassen sich einsammeln. Geh zu ihnen oder tippe das Namensschild an. Amelie hebt sie in der Nähe automatisch auf.
 - **Inventar (I):** Gefundene Stiefel, Umhänge, Broschen und der Haselstab lassen sich an- und ablegen. Pro Platz passt ein Gegenstand; beim Wechsel bleibt der alte im Rucksack.
-- **Interagieren:** Mit **E** oder der Aktionstaste den Runenstein im Wald untersuchen oder im Wohnzimmer die Fische beobachten. Der Runenstein gibt Amelie den Haselstab. Mit angelegtem Stab zaubert sie per **Leertaste**.
+- **Interagieren:** Mit **E** oder der Aktionstaste den Runenstein im Wald untersuchen, im Wohnzimmer die Fische beobachten oder am Couchtisch den Game Boy öffnen. Das Game-Boy-Schild führt Amelie direkt zum Gerät. Der Runenstein gibt Amelie den Haselstab. Mit angelegtem Stab zaubert sie per **Leertaste**.
+- **Tetris:** Auf dem Game Boy mit **Start** beginnen. Pfeiltasten bewegen und drehen die Steine; **Leertaste** lässt sie sofort fallen. Alternativ die Bildschirmtasten benutzen. **Esc** schließt den Game Boy.
 
 Fundstücke, Ausrüstung, Look, Schauplatz und Magie bleiben im Browser gespeichert. Beim Wechsel des Schauplatzes startet Amelie wieder am Startpunkt. Im Wohnzimmer bleibt sie beim Wechsel des Looks an ihrem Platz.
 
