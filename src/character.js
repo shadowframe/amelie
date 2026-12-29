@@ -64,7 +64,7 @@ export function makeCharacter(outfit) {
   voxel(body, 0, .947, .185, .36, .27, .075, outfit.bib);
   voxel(body, 0, .915, .228, .19, .105, .02, outfit.seam);
   voxel(body, 0, .937, .241, .14, .02, .014, outfit.bib);
-  const legs = [], arms = [], defaultBoots = [], defaultBack = new THREE.Group();
+  const legs = [], lowerLegs = [], arms = [], defaultBoots = [], defaultBack = new THREE.Group();
   body.add(defaultBack);
   for (const sign of [-1, 1]) {
     voxel(body, sign * .148, 1.087, .179, .075, .23, .048, outfit.bib);
@@ -76,13 +76,16 @@ export function makeCharacter(outfit) {
     voxel(arm, 0, -.325, .025, .146, .10, .15, skin);
     const leg = pivot(body, sign * .139, .70, 0);
     legs.push(leg);
-    voxel(leg, 0, -.187, 0, .223, .40, .245, outfit.bib);
-    voxel(leg, 0, -.362, .006, .229, .073, .252, outfit.seam);
-    const boot = pivot(leg, 0, 0, 0);
+    voxel(leg, 0, -.087, 0, .223, .20, .245, outfit.bib);
+    const lowerLeg = pivot(leg, 0, -.187, 0);
+    lowerLegs.push(lowerLeg);
+    voxel(lowerLeg, 0, -.10, 0, .223, .20, .245, outfit.bib);
+    voxel(lowerLeg, 0, -.175, .006, .229, .073, .252, outfit.seam);
+    const boot = pivot(lowerLeg, 0, 0, 0);
     defaultBoots.push(boot);
-    voxel(boot, 0, -.476, .019, .218, .20, .24, outfit.boot);
-    voxel(boot, 0, -.577, .087, .239, .144, .36, outfit.boot);
-    voxel(boot, 0, -.667, .084, .249, .067, .363, '#433b3b');
+    voxel(boot, 0, -.289, .019, .218, .20, .24, outfit.boot);
+    voxel(boot, 0, -.390, .087, .239, .144, .36, outfit.boot);
+    voxel(boot, 0, -.480, .084, .249, .067, .363, '#433b3b');
   }
   if (outfit.accessory === 'flower') {
     for (const [x, y] of [[.33,.532],[.408,.532],[.37,.57],[.37,.495]]) voxel(top, x, y, .372, .054, .061, .041, '#fff0c8');
@@ -105,7 +108,7 @@ export function makeCharacter(outfit) {
   const anchors = {
     hand: [pivot(arms[0], -.016, -.323, .12)],
     back: [pivot(body, 0, 1.165, -.195)],
-    feet: legs.map((leg) => pivot(leg, 0, -.674, .035)),
+    feet: lowerLegs.map((leg) => pivot(leg, 0, -.487, .035)),
     accessory: [pivot(body, .165, 1.055, .245)],
   };
   anchors.hand[0].rotation.x = Math.PI / 2.8;
@@ -128,14 +131,16 @@ export function makeCharacter(outfit) {
 
   let phase = 0;
   let stride = 0;
-  function animate(dt, time, speed, casting) {
+  function animate(dt, time, speed, casting, seated = false) {
     stride = THREE.MathUtils.damp(stride, Math.min(speed / 2.6, 1.55), 12, dt);
     phase += dt * (5.8 + speed * 1.24);
     const step = Math.sin(phase) * stride;
-    legs[0].rotation.x = step * .50;
-    legs[1].rotation.x = -step * .50;
-    arms[0].rotation.x = -step * .37 - casting * 1.65;
-    arms[1].rotation.x = step * .37;
+    legs[0].rotation.x = seated ? -Math.PI * .43 : step * .50;
+    legs[1].rotation.x = seated ? -Math.PI * .43 : -step * .50;
+    lowerLegs[0].rotation.x = seated ? Math.PI * .43 : 0;
+    lowerLegs[1].rotation.x = seated ? Math.PI * .43 : 0;
+    arms[0].rotation.x = seated ? -.32 : -step * .37 - casting * 1.65;
+    arms[1].rotation.x = seated ? -.32 : step * .37;
     arms[0].rotation.z = -.04 - casting * .18;
     arms[1].rotation.z = .05;
     body.position.y = Math.abs(Math.sin(phase)) * stride * .059 + Math.sin(time * 2.8) * .013;

@@ -101,6 +101,8 @@ src/
   game.js                  Schauplatzwechsel, Eingaben und Interaktionsnähe
   intro-room.js            prozedurales Kinderzimmer für das Spielintro
   bus-stop.js              prozedurale Bushaltestelle, Tankstelle, Figuren und Bus
+  train-station.js         prozedurale Bahnsteige und einfahrender Zug
+  train-car.js             Zugabteil mit vorbeiziehender Landschaft
   dialogue.js              Dialogzeilen für Erzählung, Geräusche und Gedanken
   audio.js                 prozedurale Musik, Geräusche und Toneinstellungen
   room-layout.js           Möbelpositionen, Raumgrenzen und Kollisionsflächen
@@ -162,7 +164,7 @@ Bei Änderungen Desktop, Touch und möglichst Kopfhörer oder Lautsprecher prüf
 
 Die drei Speicherplätze liegen in `localStorage` des Browsers. Der Fortschritt wird automatisch im aktiven Platz gespeichert. Im Menü kann ein anderer Platz beschrieben oder geladen werden; nach dem Laden wird dieser zum aktiven Autosave-Platz.
 
-**Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück und zeigt das Kinderzimmer-Intro. Nach der Bushaltestelle und dem Schließen der Bustüren beginnt der Funkenwald. Die anderen zwei Speicherplätze bleiben unberührt. Vorhandene Spielstände mit Schauplatzangabe starten weiterhin direkt dort; ältere Stände ohne Schauplatzangabe starten im Funkenwald.
+**Neues Spiel beginnen** setzt den aktiven Platz nach einer Bestätigung auf den Anfang zurück und zeigt das Kinderzimmer-Intro. Nach der Bushaltestelle sieht Amelie den Zug einfahren. Sie schaut im Abteil aus dem Fenster und steigt in Zirndorf Kneippallee aus. Danach blendet das Spiel in Jan's Wohnzimmer über. Auch beim Überspringen beginnt das neue Spiel dort. Die anderen zwei Speicherplätze bleiben unberührt. Vorhandene Spielstände mit Schauplatzangabe starten weiterhin direkt dort; ältere Stände ohne Schauplatzangabe starten im Funkenwald.
 
 Frühere Versionen speicherten einen einzelnen Stand direkt unter `amelie-funkenwald-v1`. Beim ersten Start mit dem neuen Format wird dieser alte Stand in **Speicherplatz 1** übernommen. Änderungen an gespeicherten Feldern, Gegenstands-IDs oder Ausrüstung müssen weiter migrierbar bleiben. `test/save-slots.test.js` prüft Slots und Altstandübernahme; `test/progress.test.js` prüft Fortschritt, Ausrüstung und Speichern/Wiederherstellen.
 

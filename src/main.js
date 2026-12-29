@@ -66,7 +66,7 @@ const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
 const forestDescription = levelDescription.textContent;
 const roomDescription = "Erkunde Jan's Wohnzimmer, beobachte die Fische und entdecke, was zwischen Sofa und Aquarium funkelt.";
-const introDescription = 'Amelie hört ein Märchen, das zu ihrem eigenen Gedanken wird. Im Traum holt sie sich einen Schokoriegel und wartet danach auf den Bus.';
+const introDescription = 'Amelie hört ein Märchen und macht sich im Traum auf den Weg zu Jan.';
 const bedroomStory = [
   { kind: 'sound', speaker: 'Toniebox · Geräusch', text: '♪ Eine sanfte Schlafliedmelodie klingt aus der Toniebox. ♪' },
   { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Es war einmal eine Prinzessin, die in einem kleinen Schloss am Waldrand wohnte.' },
@@ -78,6 +78,18 @@ const bedroomStory = [
   { kind: 'thought', speaker: 'Amelie · Gedanke', text: 'Ich könnte Jan ja mal besuchen ...' },
 ];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const trainStory = [
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie wartet am Bahnsteig auf ihren Zug.', camera: 'platform', holdMs: reduceMotion ? 0 : 1600, autoAfter: 2000 },
+  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ Ein leises Rattern wird lauter. Der Zug fährt ins Gleis ein. ♪', camera: 'trainArrival', beat: 'train-arriving', holdMs: reduceMotion ? 0 : 4300, autoAfter: 4500 },
+];
+const trainCarStory = [
+  { kind: 'sound', speaker: 'Im Zug · Geräusch', text: '♪ Der Zug rattert leise. Amelie schaut aus dem Fenster, während die Landschaft vorbeizieht. ♪', camera: 'carWindow', holdMs: reduceMotion ? 0 : 5500, autoAfter: 5700 },
+];
+const trainDestinationStory = [
+  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ Der Zug wird langsamer und fährt am Bahnsteig ein. ♪', camera: 'destinationArrival', beat: 'train-arriving', holdMs: reduceMotion ? 0 : 4300, autoAfter: 4500 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Zirndorf Kneippallee. Der Zug hält, und die Türen öffnen sich.', beat: 'train-doors-open', holdMs: reduceMotion ? 0 : 1300, autoAfter: 1500 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie steigt aus und steht auf dem Bahnsteig.', beat: 'train-exit', holdMs: reduceMotion ? 0 : 2900, autoAfter: 3100 },
+];
 const busStopStory = [
   { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie überquerte die Straße und ging in die Tankstelle.', camera: 'stationwalk', beat: 'station-entry', holdMs: reduceMotion ? 0 : 5900 },
   { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: '♪ Die Türglocke klang. Papier raschelte. ♪', camera: 'storefront', beat: 'chocolate', holdMs: reduceMotion ? 0 : 1100 },
@@ -90,6 +102,8 @@ const busStopStory = [
   { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 3500 },
 ];
 let introTransitioning = false;
+let trainAdvanceTimer;
+let introTransitionTimer;
 const introFlow = makeDialogue(introDialogue, finishIntro);
 const bag = makeInventoryView(inventory, progress, (id) => {
   if (!toggleEquipment(progress, id)) return;
@@ -194,12 +208,72 @@ function selectLevel() {
 }
 function finishIntro() {
   audio.stopVoice();
+  clearTimeout(trainAdvanceTimer);
+  clearTimeout(introTransitionTimer);
   if (level !== 'intro') return;
   introTransitioning = false;
   stage.classList.remove('dream-warping');
-  level = 'forest';
+  level = 'room';
   selectLevel();
   game?.resume();
+}
+function fadeToGame() {
+  if (level !== 'intro') return;
+  audio.stopVoice();
+  introTransitioning = true;
+  stage.classList.add('intro-fading');
+  introTransitionTimer = setTimeout(() => {
+    if (level !== 'intro') return;
+    finishIntro();
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('intro-fading')));
+  }, reduceMotion ? 50 : 750);
+}
+function showTrainLine(line) {
+  clearTimeout(trainAdvanceTimer);
+  audio.playVoice(line);
+  if (line.camera) game?.setIntroCamera(line.camera);
+  if (line.beat) game?.setIntroBeat(line.beat);
+  if (line.beat === 'train-arriving') audio.playCue('wind');
+  if (line.beat === 'train-doors-open') audio.playCue('door');
+  trainAdvanceTimer = setTimeout(() => introFlow.advance(), reduceMotion ? 600 : line.autoAfter);
+}
+function enterTrainScene({ scene, location, title, description, story, heading, nextLabel, onComplete }) {
+  audio.stopVoice();
+  if (level !== 'intro') return;
+  introTransitioning = true;
+  stage.classList.add('intro-fading');
+  introTransitionTimer = setTimeout(() => {
+    if (level !== 'intro') return;
+    game?.setIntroScene(scene);
+    get('location-name').textContent = location;
+    get('caption-name').textContent = 'Auf dem Weg zu Jan';
+    get('level-name').textContent = title;
+    levelDescription.textContent = description;
+    introTransitioning = false;
+    stage.classList.remove('intro-fading');
+    introFlow.start(story, { onComplete, onSkip: finishIntro, onLine: showTrainLine, heading, nextLabel, scene });
+  }, reduceMotion ? 50 : 750);
+}
+function enterTrainStation() {
+  enterTrainScene({
+    scene: 'train-station', location: 'Am Bahnsteig', title: 'BAHNSTEIG',
+    description: 'Amelie wartet am Gleis. Gleich fährt ihr Zug ein.',
+    story: trainStory, heading: 'AM BAHNSTEIG', nextLabel: 'In den Zug', onComplete: enterTrainCar,
+  });
+}
+function enterTrainCar() {
+  enterTrainScene({
+    scene: 'train-car', location: 'Im Zug', title: 'ZUGFAHRT',
+    description: 'Amelie fährt durch die Landschaft und schaut aus dem Fenster.',
+    story: trainCarStory, heading: 'UNTERWEGS IM ZUG', nextLabel: 'Zur Ankunft', onComplete: enterTrainDestination,
+  });
+}
+function enterTrainDestination() {
+  enterTrainScene({
+    scene: 'train-destination', location: 'Zirndorf Kneippallee', title: 'ANKUNFT',
+    description: 'Amelie kommt in Zirndorf Kneippallee an und steigt aus.',
+    story: trainDestinationStory, heading: 'ZIRNDORF KNEIPPALLEE', nextLabel: 'Abenteuer beginnen', onComplete: fadeToGame,
+  });
 }
 function showBedroomLine(line) {
   audio.playVoice(line);
@@ -231,9 +305,10 @@ function enterBusStop() {
     stage.classList.remove('dream-warping');
     introTransitioning = false;
     introFlow.start(busStopStory, {
-      onComplete: finishIntro,
+      onComplete: enterTrainStation,
       onSkip: finishIntro,
       onLine: showBusStopLine,
+      nextLabel: 'Zum Bahnsteig',
       heading: 'UNTERWEGS ZUM BUS',
       scene: 'bus-stop',
     });
@@ -398,7 +473,11 @@ connectGamepadDialogs({
 document.addEventListener('keydown', (event) => {
   if (handheld.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   if (introTransitioning) {
-    if (event.code === 'Escape') { event.preventDefault(); finishIntro(); }
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      stage.classList.remove('intro-fading');
+      finishIntro();
+    }
     return;
   }
   if (introFlow.open) {

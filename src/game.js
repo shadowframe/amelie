@@ -8,6 +8,8 @@ import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
 import { introBounds, introSpawn, introTheme, makeIntroRoom } from './intro-room.js';
 import { busStopBoardingPoint, busStopCameraShots, busStopSpawn, busStopTheme, makeBusStopScene, stationApproachPoint, stationDoorPoint, stationWalkPoint } from './bus-stop.js';
+import { makeTrainStation, trainExitEnd, trainExitStart, trainStationCameraShots, trainStationSpawn, trainStationTheme } from './train-station.js';
+import { makeTrainCar, trainCarCameraShots, trainCarFacing, trainCarSeatY, trainCarSpawn, trainCarTheme } from './train-car.js';
 import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
 
@@ -90,6 +92,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   let indoor = false;
   let introScene = false;
   let introBedroom = false;
+  let introSeated = false;
   let currentLevel = 'forest';
   let introCameraShot = null;
   let introMotion = null;
@@ -193,6 +196,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     const inRoom = level === 'room';
     introScene = level === 'intro';
     introBedroom = introScene;
+    introSeated = false;
     indoor = inRoom || introScene;
     playBounds = introScene ? introBounds : inRoom ? roomBounds : bounds;
     start = introScene ? introSpawn : inRoom ? roomSpawn : spawn;
@@ -239,30 +243,35 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   }
 
   function setIntroScene(sceneId) {
-    if (currentLevel !== 'intro' || sceneId !== 'bus-stop') return false;
+    if (currentLevel !== 'intro' || !['bus-stop', 'train-station', 'train-car', 'train-destination'].includes(sceneId)) return false;
     introBedroom = false;
+    introSeated = sceneId === 'train-car';
     world?.root.removeFromParent();
     world?.dispose();
-    world = makeBusStopScene();
+    const isTrainStation = sceneId === 'train-station' || sceneId === 'train-destination';
+    const destination = sceneId === 'train-destination';
+    const theme = introSeated ? trainCarTheme : isTrainStation ? trainStationTheme : busStopTheme;
+    start = introSeated ? trainCarSpawn : destination ? trainExitStart : isTrainStation ? trainStationSpawn : busStopSpawn;
+    world = introSeated ? makeTrainCar() : isTrainStation ? makeTrainStation({ destination }) : makeBusStopScene();
+    if (destination) world.animate(performance.now() / 1000, !reducedMotion);
     scene.add(world.root);
-    start = busStopSpawn;
     playBounds = introBounds;
-    character.root.visible = true;
-      character.root.scale.setScalar(.82);
-    character.root.position.set(busStopSpawn.x, 0, busStopSpawn.z);
-    character.root.rotation.set(0, Math.PI, 0);
-    angle = Math.PI;
+    character.root.visible = !destination;
+    character.root.scale.setScalar(.82);
+    character.root.position.set(start.x, introSeated ? trainCarSeatY : 0, start.z);
+    angle = introSeated ? trainCarFacing : Math.PI;
+    character.root.rotation.set(0, angle, 0);
     introMotion = null;
-    sun.color.set(busStopTheme.sun);
-    sun.intensity = busStopTheme.sunPower;
-    hemi.color.set(busStopTheme.ambient);
-    hemi.groundColor.set(busStopTheme.groundLight);
+    sun.color.set(theme.sun);
+    sun.intensity = theme.sunPower;
+    hemi.color.set(theme.ambient);
+    hemi.groundColor.set(theme.groundLight);
     hemi.intensity = 1.74;
-    scene.background = new THREE.Color(busStopTheme.sky);
-    flash.color.set(busStopTheme.magic);
-    fxMaterial.color.set(busStopTheme.magic);
+    scene.background = new THREE.Color(theme.sky);
+    flash.color.set(theme.magic);
+    fxMaterial.color.set(theme.magic);
     markerMaterial.color.set('#ffdf9a');
-    introCameraShot = busStopCameraShots.wide;
+    introCameraShot = introSeated ? trainCarCameraShots.carWindow : isTrainStation ? (destination ? trainStationCameraShots.destinationArrival : trainStationCameraShots.platform) : busStopCameraShots.wide;
     resize();
     frameCamera(0);
     renderer.render(scene, camera);
@@ -270,7 +279,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   }
   function setIntroCamera(shotName) {
     if (!introScene) return;
-    introCameraShot = bedroomCameraShots[shotName] ?? busStopCameraShots[shotName] ?? busStopCameraShots.wide;
+    introCameraShot = bedroomCameraShots[shotName] ?? trainCarCameraShots[shotName] ?? trainStationCameraShots[shotName] ?? busStopCameraShots[shotName] ?? busStopCameraShots.wide;
     resize();
   }
   function moveIntroCharacter(route, duration, speed, hideWhenDone) {
@@ -302,6 +311,10 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     } else if (beat === 'boarding') {
       character.root.visible = true;
       moveIntroCharacter([busStopBoardingPoint], 1450, 1.2, true);
+    } else if (beat === 'train-exit') {
+      character.root.position.set(trainExitStart.x, 0, trainExitStart.z);
+      character.root.visible = true;
+      moveIntroCharacter([trainExitEnd], 2400, 1.2, false);
     }
   }
 
@@ -438,7 +451,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
     }
     const age = (now - castTime) / 1000;
-    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0);
+    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0, introSeated);
     const destination = travel?.path.at(-1);
     marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
     if (marker.visible) marker.position.set(destination.x, .026, destination.z);
