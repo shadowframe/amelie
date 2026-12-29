@@ -13,7 +13,7 @@ function directionOf(gamepad) {
   return Math.abs(y) >= Math.abs(x) ? Math.sign(y) : Math.sign(x);
 }
 
-export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, isBlocked }) {
+export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, isBlocked, onInteract }) {
   const dialogs = [inventory, menu, intro].filter(Boolean);
   let frame = 0;
   let activeIndex = -1;
@@ -47,7 +47,7 @@ export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, is
   }
 
   function moveFocus(dialog, direction) {
-    const controls = [...dialog.querySelectorAll('button:not(:disabled)')].filter((button) => !button.closest('[hidden]'));
+    const controls = [...dialog.querySelectorAll('button:not(:disabled), input[type="range"]:not(:disabled)')].filter((control) => !control.closest('[hidden]'));
     if (!controls.length) return;
     const current = controls.indexOf(document.activeElement);
     const next = (current < 0 ? (direction > 0 ? -1 : 0) : current) + direction;
@@ -56,6 +56,7 @@ export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, is
 
   function activateFocus(dialog) {
     let control = dialog.querySelector('.gamepad-focus') ?? document.activeElement;
+    if (dialog.contains(control) && control.matches('input[type="range"]')) return;
     if (!dialog.contains(control) || !control.matches('button:not(:disabled)')) control = firstAction(dialog);
     if (!control) return;
     const itemId = dialog === inventory ? control.dataset.item : null;
@@ -108,6 +109,7 @@ export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, is
     previousConfirm = confirm;
     previousCancel = cancel;
     previousMenu = menuButton;
+    if (confirmPressed || cancelPressed || menuPressed) onInteract?.();
 
     if (isBlocked()) { heldDirection = 0; return; }
     const activeDialog = inventory.open ? inventory : menu.open ? menu : intro?.open ? intro : null;
@@ -121,14 +123,28 @@ export function connectGamepadDialogs({ inventory, menu, intro, hint, onMenu, is
     if (cancelPressed) { closeDialog(activeDialog); heldDirection = 0; return; }
     if (confirmPressed) activateFocus(activeDialog);
 
-    const direction = directionOf(gamepad);
+    const slider = activeDialog === menu && document.activeElement.matches('input[type="range"]') ? document.activeElement : null;
+    const horizontal = isGamepadButtonDown(gamepad, standardGamepadButtons.left) ? -1
+      : isGamepadButtonDown(gamepad, standardGamepadButtons.right) ? 1
+        : Math.abs(gamepad.axes[0] ?? 0) >= AXIS_DEADZONE ? Math.sign(gamepad.axes[0]) : 0;
+    const vertical = isGamepadButtonDown(gamepad, standardGamepadButtons.up) ? -1
+      : isGamepadButtonDown(gamepad, standardGamepadButtons.down) ? 1
+        : Math.abs(gamepad.axes[1] ?? 0) >= AXIS_DEADZONE ? Math.sign(gamepad.axes[1]) : 0;
+    const adjustSlider = slider && horizontal && !vertical;
+    const direction = slider ? (vertical || horizontal) : directionOf(gamepad);
     if (!direction) { heldDirection = 0; return; }
+    const action = () => {
+      if (adjustSlider) {
+        slider.value = Math.max(Number(slider.min), Math.min(Number(slider.max), Number(slider.value) + direction * 5));
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      } else moveFocus(activeDialog, direction);
+    };
     if (direction !== heldDirection) {
       heldDirection = direction;
-      moveFocus(activeDialog, direction);
+      action();
       nextRepeatAt = now + INITIAL_REPEAT_DELAY;
     } else if (now >= nextRepeatAt) {
-      moveFocus(activeDialog, direction);
+      action();
       nextRepeatAt = now + REPEAT_INTERVAL;
     }
   }

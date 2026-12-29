@@ -40,6 +40,7 @@
             <div class="stage-top">
               <div class="location"><span class="location-icon" data-icon="pin"></span><div><span class="location-kicker">DU BIST HIER</span><strong id="location-name">Die Sonnenlichtung</strong></div></div>
               <div class="stage-top-actions">
+                <button type="button" class="stage-button audio-stage-button" id="audio-toggle" aria-pressed="false" aria-label="Ton stummschalten" title="Ton stummschalten"><span data-icon="sound"></span></button>
                 <button type="button" class="stage-button menu-stage-button" id="menu-open" aria-haspopup="dialog" aria-label="Spielmenü öffnen" title="Spielmenü öffnen (M / Start)" aria-keyshortcuts="M"><span data-icon="menu"></span><kbd>M</kbd></button>
                 <button type="button" class="stage-button fullscreen" id="fullscreen" aria-label="Vollbild" title="Vollbild"><span data-icon="expand"></span></button>
               </div>
@@ -80,6 +81,15 @@
         <div class="level-options menu-level-options" role="group" aria-label="Schauplatz auswählen">
           <button type="button" class="level-option" data-level="forest" aria-pressed="true"><span data-icon="tree"></span> Funkenwald</button>
           <button type="button" class="level-option" data-level="room" aria-pressed="false"><span data-icon="house"></span> Jan's Wohnzimmer</button>
+        </div>
+      </section>
+      <section class="menu-section audio-settings" aria-labelledby="audio-settings-title">
+        <h3 id="audio-settings-title">Ton</h3>
+        <p>Musik und Geräusche werden im Browser erzeugt. Nach der ersten Eingabe beginnt die Wiedergabe. Joypad: oben/unten auswählen, links/rechts einstellen.</p>
+        <div class="audio-controls">
+          <label>Gesamtlautstärke <input id="audio-master" type="range" min="0" max="100" step="1"><output for="audio-master"></output></label>
+          <label>Musik <input id="audio-music" type="range" min="0" max="100" step="1"><output for="audio-music"></output></label>
+          <label>Geräusche <input id="audio-effects" type="range" min="0" max="100" step="1"><output for="audio-effects"></output></label>
         </div>
       </section>
       <section class="menu-section save-slots-section" aria-labelledby="menu-saves-title">

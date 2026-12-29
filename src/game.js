@@ -13,6 +13,16 @@ import { bounds, rune, runeReach, spawn } from './variants.js';
 
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bedroomCameraShots = {
+  'bedroom-approach': {
+    target: [-.2, 1.0, -.05], mobileTarget: [-.2, 1.0, -.05],
+    offset: [-3.2, 9.6, 7.6], desktopSpan: 5.4, mobileSpan: 8.2,
+  },
+  'bedroom-close': {
+    target: [-.55, 1.0, -.05], mobileTarget: [-.55, 1.0, -.05],
+    offset: [-1.4, 10.5, 4.6], desktopSpan: 4.55, mobileSpan: 7.0,
+  },
+};
 
 export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, onHandheld, onPickup }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -79,6 +89,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   let world, loot, character, travel = null, activePointer = null, pointerSince = 0;
   let indoor = false;
   let introScene = false;
+  let introBedroom = false;
   let currentLevel = 'forest';
   let introCameraShot = null;
   let introMotion = null;
@@ -181,6 +192,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     introMotion = null;
     const inRoom = level === 'room';
     introScene = level === 'intro';
+    introBedroom = introScene;
     indoor = inRoom || introScene;
     playBounds = introScene ? introBounds : inRoom ? roomBounds : bounds;
     start = introScene ? introSpawn : inRoom ? roomSpawn : spawn;
@@ -199,10 +211,11 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     setOutfit(variant.outfit, equipped, false);
     if (introScene) {
       character.root.scale.setScalar(.76);
-      character.root.position.set(introSpawn.x, 1.2, introSpawn.z);
-      character.root.rotation.z = Math.PI / 2;
+      character.root.position.set(introSpawn.x, 1.0, introSpawn.z);
+      character.root.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     } else {
       character.root.scale.setScalar(1);
+      character.root.rotation.set(0, angle, 0);
     }
     scene.add(world.root, loot.root);
     sun.position.set(indoor ? 5 : -6.5, 13, indoor ? 8 : 5);
@@ -227,6 +240,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
 
   function setIntroScene(sceneId) {
     if (currentLevel !== 'intro' || sceneId !== 'bus-stop') return false;
+    introBedroom = false;
     world?.root.removeFromParent();
     world?.dispose();
     world = makeBusStopScene();
@@ -256,7 +270,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   }
   function setIntroCamera(shotName) {
     if (!introScene) return;
-    introCameraShot = busStopCameraShots[shotName] ?? busStopCameraShots.wide;
+    introCameraShot = bedroomCameraShots[shotName] ?? busStopCameraShots[shotName] ?? busStopCameraShots.wide;
     resize();
   }
   function moveIntroCharacter(route, duration, speed, hideWhenDone) {
@@ -418,9 +432,11 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       onArrive = travel?.onArrive;
       travel = null;
     }
-    if (next.facing !== null) angle = next.facing;
-    const delta = Math.atan2(Math.sin(angle - character.root.rotation.y), Math.cos(angle - character.root.rotation.y));
-    character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
+    if (!introBedroom) {
+      if (next.facing !== null) angle = next.facing;
+      const delta = Math.atan2(Math.sin(angle - character.root.rotation.y), Math.cos(angle - character.root.rotation.y));
+      character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
+    }
     const age = (now - castTime) / 1000;
     character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0);
     const destination = travel?.path.at(-1);

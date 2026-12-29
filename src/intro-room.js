@@ -52,11 +52,11 @@ export function makeIntroRoom() {
   block(.05, .62, -.05, 3.42, .28, 1.9, '#f5e9df');
   block(-1.72, .94, -.05, .17, 1.08, 2.06, '#805e70');
   block(-1.31, .81, -.05, .57, .16, .88, '#fff3eb');
-  block(.48, .79, -.05, 1.95, .13, 1.78, '#ba829b');
-  block(.48, .87, -.05, 1.76, .025, 1.54, '#d69ab0');
-  block(-.2, .88, -.86, .08, .035, 1.54, '#f1d7c4', { castShadow: false });
-  block(.48, .88, -.86, .08, .035, 1.54, '#f1d7c4', { castShadow: false });
-  block(1.14, .88, -.86, .08, .035, 1.54, '#f1d7c4', { castShadow: false });
+  block(.35, 1.17, -.05, 2.4, .28, 1.78, '#ba829b');
+  block(.35, 1.325, -.05, 2.2, .025, 1.54, '#d69ab0');
+  block(-.2, 1.36, -.05, .08, .035, 1.45, '#f1d7c4', { castShadow: false });
+  block(.48, 1.36, -.05, .08, .035, 1.45, '#f1d7c4', { castShadow: false });
+  block(1.14, 1.36, -.05, .08, .035, 1.45, '#f1d7c4', { castShadow: false });
 
   // A bedside table, warm lamp and a running Toniebox with its little figure.
   block(-2.25, .36, -.84, .68, .62, .62, '#9a735e');
