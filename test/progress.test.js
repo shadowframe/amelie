@@ -60,6 +60,19 @@ test('saving and restoring keeps unequipped loot and equipped items without resp
   assert.deepEqual(dropsByWorld.sun.filter(({ id }) => !restored.owned.has(id)), []);
 });
 
+test('saved snapshots keep equipment and items after live progress changes', () => {
+  const progress = restoreProgress(null);
+  collectItem(progress, 'trailBoots');
+  toggleEquipment(progress, 'trailBoots');
+  const saved = saveProgress(progress, 'sun');
+
+  toggleEquipment(progress, 'trailBoots');
+  collectItem(progress, 'meadowPin');
+
+  assert.equal(saved.equipped.feet, 'trailBoots');
+  assert.deepEqual(saved.items, ['trailBoots']);
+});
+
 test('old saves keep the wand and only the rune quest grants it', () => {
   const legacy = restoreProgress({ variant: 'mist', discovered: true, hand: 'firstWand' });
   assert.ok(legacy.owned.has('firstWand'));

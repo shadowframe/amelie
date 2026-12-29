@@ -45,11 +45,9 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
   }
 
   function moveFocus(dialog, direction) {
-    const controls = dialog === menu
-      ? dialog.querySelectorAll('.level-option:not(:disabled)')
-      : dialog.querySelectorAll('button:not(:disabled)');
+    const controls = [...dialog.querySelectorAll('button:not(:disabled)')].filter((button) => !button.closest('[hidden]'));
     if (!controls.length) return;
-    const current = Array.prototype.indexOf.call(controls, document.activeElement);
+    const current = controls.indexOf(document.activeElement);
     const next = (current < 0 ? (direction > 0 ? -1 : 0) : current) + direction;
     focusControl(dialog, controls[(next + controls.length) % controls.length]);
   }
@@ -60,7 +58,12 @@ export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked
     if (!control) return;
     const itemId = dialog === inventory ? control.dataset.item : null;
     control.click();
-    if (!dialog.open || !itemId) return;
+    if (!dialog.open) return;
+    if (!itemId) {
+      const focused = document.activeElement;
+      if (dialog.contains(focused) && focused.matches('button:not(:disabled)')) focusControl(dialog, focused);
+      return;
+    }
     for (const button of dialog.querySelectorAll('#bag-items button[data-item]')) {
       if (button.dataset.item === itemId) { focusControl(dialog, button); break; }
     }

@@ -91,7 +91,11 @@ export function makeInventoryView(dialog, progress, onToggle) {
   }
 
   function setOutfit(outfit) {
-    if (!renderer || !outfit || avatarOutfit === outfit) return;
+    if (!renderer || !outfit) return;
+    if (avatarOutfit === outfit) {
+      avatar.equip(progress.equipped);
+      return;
+    }
     avatar.root.removeFromParent();
     avatar.dispose();
     avatar = makeCharacter(outfit);

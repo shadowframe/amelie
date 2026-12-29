@@ -63,14 +63,33 @@
         <form method="dialog"><button class="close-button" aria-label="Menü schließen" type="submit"><span data-icon="close"></span></button></form>
       </div>
       <h2 id="game-menu-title">Spielmenü</h2>
-      <p class="menu-intro">Schauplatz wechseln oder Steuerung nachsehen.</p>
+      <p class="menu-intro">Spielstände verwalten, neu starten, den Schauplatz wechseln oder Steuerung nachsehen.</p>
       <section class="menu-section" aria-labelledby="menu-scene-title">
         <h3 id="menu-scene-title">Schauplatz</h3>
         <p>Wähle, wo Amelie weiterspielt.</p>
         <div class="level-options menu-level-options" role="group" aria-label="Schauplatz auswählen">
           <button type="button" class="level-option" data-level="forest" aria-pressed="true"><span data-icon="tree"></span> Funkenwald</button>
-          <button type="button" class="level-option" data-level="room" aria-pressed="false"><span data-icon="house"></span> Wohnzimmer</button>
+          <button type="button" class="level-option" data-level="room" aria-pressed="false"><span data-icon="house"></span> Jan's Wohnzimmer</button>
         </div>
+      </section>
+      <section class="menu-section save-slots-section" aria-labelledby="menu-saves-title">
+        <h3 id="menu-saves-title">Speicherplätze</h3>
+        <p>Der Fortschritt wird automatisch im aktiven Speicherplatz gesichert.</p>
+        <div class="save-slot-list" id="save-slots" role="group" aria-label="Drei Speicherplätze">
+          <article class="save-slot" data-save-slot="0">
+            <div class="save-slot-copy"><strong>Speicherplatz 1 <span class="save-slot-active" data-slot-active hidden>Aktiv</span></strong><p data-slot-summary>Noch kein Spielstand</p></div>
+            <div class="save-slot-actions"><button type="button" class="menu-action-button" data-save-action="save" data-slot-index="0">Speichern</button><button type="button" class="menu-action-button" data-save-action="load" data-slot-index="0" disabled>Laden</button></div>
+          </article>
+          <article class="save-slot" data-save-slot="1">
+            <div class="save-slot-copy"><strong>Speicherplatz 2 <span class="save-slot-active" data-slot-active hidden>Aktiv</span></strong><p data-slot-summary>Noch kein Spielstand</p></div>
+            <div class="save-slot-actions"><button type="button" class="menu-action-button" data-save-action="save" data-slot-index="1">Speichern</button><button type="button" class="menu-action-button" data-save-action="load" data-slot-index="1" disabled>Laden</button></div>
+          </article>
+          <article class="save-slot" data-save-slot="2">
+            <div class="save-slot-copy"><strong>Speicherplatz 3 <span class="save-slot-active" data-slot-active hidden>Aktiv</span></strong><p data-slot-summary>Noch kein Spielstand</p></div>
+            <div class="save-slot-actions"><button type="button" class="menu-action-button" data-save-action="save" data-slot-index="2">Speichern</button><button type="button" class="menu-action-button" data-save-action="load" data-slot-index="2" disabled>Laden</button></div>
+          </article>
+        </div>
+        <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
       </section>
       <section class="menu-section" aria-labelledby="menu-controls-title">
         <h3 id="menu-controls-title">Steuerung</h3>
@@ -78,6 +97,18 @@
           <div class="menu-control"><strong>Tastatur</strong><p><kbd>W A S D</kbd> bewegen · <kbd>Shift</kbd> rennen · <kbd>E</kbd> interagieren · <kbd>I</kbd> Inventar · <kbd>M</kbd> Menü · <kbd>Esc</kbd> schließen</p></div>
           <div class="menu-control"><strong>Joypad</strong><p>Linker Stick / Steuerkreuz bewegen · <kbd>L3</kbd> rennen · <kbd>Menü</kbd> / <kbd>Start</kbd> öffnen · <kbd>A / ×</kbd> wählen · <kbd>B / ○</kbd> schließen</p></div>
           <div class="menu-control"><strong>Touch / Maus</strong><p>Tippen oder klicken: laufen · gedrückt halten: rennen</p></div>
+        </div>
+      </section>
+      <section class="menu-section restart-section" aria-labelledby="restart-title">
+        <h3 id="restart-title">Spiel neu starten</h3>
+        <p>Der aktive Speicherplatz wird nach Bestätigung überschrieben. Die anderen Speicherplätze bleiben erhalten.</p>
+        <button type="button" class="menu-action-button" id="restart-game">Neues Spiel beginnen</button>
+        <div class="restart-confirmation" id="restart-confirmation" hidden>
+          <p>Der aktive Speicherplatz wird mit einem neuen Spiel überschrieben. Die anderen zwei bleiben erhalten.</p>
+          <div class="restart-actions">
+            <button type="button" class="menu-action-button" id="restart-cancel">Abbrechen</button>
+            <button type="button" class="menu-action-button restart-confirm-button" id="restart-confirm">Ja, neu starten</button>
+          </div>
         </div>
       </section>
     </dialog>
