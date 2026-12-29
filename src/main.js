@@ -4,6 +4,7 @@ import { makeGame } from './game.js';
 import { makeHandheld } from './handheld.js';
 import { makeInventoryView } from './inventory-view.js';
 import { connectGamepadDialogs } from './gamepad-dialogs.js';
+import { makeDialogue } from './dialogue.js';
 import { dropsByWorld, items } from './items.js';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from './progress.js';
 import { readSaveSlot, restoreSaveSlots, saveToSlot } from './save-slots.js';
@@ -17,7 +18,7 @@ try { stored = JSON.parse(localStorage.getItem(storageKey)); } catch { stored = 
 const saveSlots = restoreSaveSlots(stored);
 const saved = readSaveSlot(saveSlots, saveSlots.activeSlot);
 let selected = variants.find((variant) => variant.id === saved?.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
-let level = saved?.level === 'room' ? 'room' : 'forest';
+let level = saved ? saved.level === 'room' ? 'room' : saved.level === 'intro' ? 'intro' : 'forest' : 'intro';
 const progress = restoreProgress(saved);
 let nearAction = null;
 let notice = null;
@@ -27,6 +28,7 @@ const stage = get('stage');
 const spell = get('spell');
 const inventory = get('inventory');
 const gameMenu = get('game-menu');
+const introDialogue = get('intro-dialogue');
 const saveSlotsView = get('save-slots');
 const saveStatus = get('save-status');
 const handheld = get('handheld');
@@ -35,6 +37,30 @@ const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
 const forestDescription = levelDescription.textContent;
 const roomDescription = "Erkunde Jan's Wohnzimmer, beobachte die Fische und entdecke, was zwischen Sofa und Aquarium funkelt.";
+const introDescription = 'Amelie hört ein Märchen, das zu ihrem eigenen Gedanken wird. Im Traum wartet sie danach an einer Bushaltestelle.';
+const bedroomStory = [
+  { kind: 'sound', speaker: 'Toniebox · Geräusch', text: '♪ Eine sanfte Schlafliedmelodie klingt aus der Toniebox. ♪' },
+  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Es war einmal eine Prinzessin, die in einem kleinen Schloss am Waldrand wohnte.' },
+  { kind: 'sound', speaker: 'Märchen · Geräusch', text: 'Draußen rauschten die Bäume. Ein Käuzchen rief: „Huhu!“' },
+  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Als es dunkel wurde, kuschelte sich die Prinzessin ins Bett. Sie musste an ihren Freund denken, den sie schon lange nicht gesehen hatte.' },
+  { kind: 'speech', speaker: 'Prinzessin · leise', text: 'Morgen besuche ich ihn. Das wird ein schönes Abenteuer.' },
+  { kind: 'sound', speaker: 'Toniebox · leiser werdend', text: '♪ Die Musik wird leiser. Ein sanftes Knacken, dann nur noch das Summen der Toniebox. ♪' },
+  { kind: 'narration', speaker: 'Toniebox · Märchenerzählerin', text: 'Die kleine Amelie lag abends in ihrem Bett. Die Märchenstimme klang nun ganz weit weg ...' },
+  { kind: 'thought', speaker: 'Amelie · Gedanke', text: 'Ich könnte Jan ja mal besuchen ...' },
+];
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const busStopStory = [
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Ein wenig später wartete Amelie an einer Bushaltestelle. Gegenüber lag eine Tankstelle.', camera: 'wide' },
+  { kind: 'sound', speaker: 'Bushaltestelle · Geräusch', text: '♪ Autos rauschten vorbei. An der Haltestelle klapperte leise das Schild im Wind. ♪', camera: 'shelter' },
+  { kind: 'narration', speaker: 'Amelie · Gedanke', text: 'Auf der anderen Straßenseite tankte ein Mann ein Auto. Amelie sah ihm eine Weile zu.', camera: 'station' },
+  { kind: 'sound', speaker: 'Tankstelle · Geräusch', text: 'Ein zweites Auto rollte an die Zapfsäule. Der Tankdeckel klickte, der Mitarbeiter winkte.', camera: 'cars' },
+  { kind: 'sound', speaker: 'Amelie · hört etwas', text: '♪ In der Ferne brummte ein Bus. Das Motorengeräusch kam immer näher. ♪', camera: 'wide', beat: 'bus-arriving', holdMs: reduceMotion ? 0 : 3300 },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Der Bus hielt an der Haltestelle. Mit einem Zischen gingen die Türen auf.', camera: 'bus', beat: 'doors-open' },
+  { kind: 'narration', speaker: 'Erzählerin', text: 'Amelie stieg ein und ging durch die offenen Türen.', camera: 'boarding', beat: 'boarding', holdMs: reduceMotion ? 0 : 1600 },
+  { kind: 'sound', speaker: 'Bus · Türen', text: '♪ Pschh — die Türen schoben sich zusammen und schlossen sich. Der Bus fuhr los. ♪', camera: 'bus', beat: 'doors-closing', holdMs: reduceMotion ? 0 : 2800 },
+];
+let introTransitioning = false;
+const introFlow = makeDialogue(introDialogue, finishIntro);
 const bag = makeInventoryView(inventory, progress, (id) => {
   if (!toggleEquipment(progress, id)) return;
   game?.equip(progress.equipped);
@@ -56,7 +82,7 @@ function refreshSaveSlots() {
       row.querySelector('[data-slot-summary]').textContent = 'Noch kein Spielstand';
       continue;
     }
-    const scene = savedGame.level === 'room' ? "Jan's Wohnzimmer" : 'Funkenwald';
+    const scene = savedGame.level === 'room' ? "Jan's Wohnzimmer" : savedGame.level === 'intro' ? 'Amelies Kinderzimmer' : 'Funkenwald';
     const finds = Array.isArray(savedGame.items) ? savedGame.items.length : 0;
     const savedAt = Number.isFinite(entry.savedAt)
       ? new Date(entry.savedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
@@ -73,15 +99,16 @@ function save(slotIndex = saveSlots.activeSlot) {
 }
 function refreshQuest() {
   const { discovered, equipped } = progress;
+  const intro = level === 'intro';
   const indoor = level === 'room';
   const canCast = equipped.hand === 'firstWand';
   const playingNearby = nearAction === 'handheld';
-  const action = indoor
+  const action = intro ? 'Abendgeschichte anhören' : indoor
     ? playingNearby ? 'Tetris auf dem Game Boy spielen' : nearAction === 'aquarium' ? 'Aquarium beobachten' : "In Jan's Wohnzimmer interagieren"
     : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
-  const title = indoor ? "JAN'S WOHNZIMMER" : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
+  const title = intro ? 'GUTE NACHT, AMELIE' : indoor ? "JAN'S WOHNZIMMER" : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
   const roomComplete = indoor && dropsByWorld.room.every(({ id }) => progress.owned.has(id));
-  const text = indoor
+  const text = intro ? 'Die Toniebox erzählt ein Märchen.' : indoor
     ? (playingNearby ? 'Spiele Tetris am Game Boy mit E.' : nearAction === 'aquarium' ? 'Beobachte die Fische mit E.'
       : roomComplete ? "Alle Fundstücke in Jan's Wohnzimmer gefunden." : 'Entdecke die leuchtenden Fundstücke.')
     : !discovered
@@ -89,12 +116,13 @@ function refreshQuest() {
       : (canCast ? 'Leertaste: einen Funken zaubern.' : 'Lege den Haselstab im Inventar an.');
   get('quest-label').textContent = notice?.title ?? title;
   get('quest-text').textContent = notice?.text ?? text;
+  spell.hidden = intro;
   spell.title = action;
   spell.setAttribute('aria-label', action);
-  spell.dataset.ready = String(!indoor && discovered ? canCast : Boolean(nearAction));
+  spell.dataset.ready = String(!intro && (indoor ? Boolean(nearAction) : discovered ? canCast : Boolean(nearAction)));
   spell.querySelector('kbd').textContent = !indoor && discovered ? '␣' : 'E';
   const actionIcon = spell.querySelector('[data-icon]');
-  const iconName = indoor ? playingNearby ? 'gamepad' : nearAction === 'aquarium' ? 'fish' : 'pointer' : 'wand';
+  const iconName = intro ? 'spark' : indoor ? playingNearby ? 'gamepad' : nearAction === 'aquarium' ? 'fish' : 'pointer' : 'wand';
   if (actionIcon.dataset.icon !== iconName) {
     actionIcon.dataset.icon = iconName;
     actionIcon.innerHTML = icon(iconName);
@@ -107,7 +135,7 @@ function showNotice(text, title) {
   noticeTimer = setTimeout(() => { notice = null; refreshQuest(); }, 2900);
 }
 function activeDrops() {
-  return dropsByWorld[level === 'room' ? 'room' : selected.id];
+  return level === 'intro' ? [] : dropsByWorld[level === 'room' ? 'room' : selected.id];
 }
 function refreshFinds() {
   const drops = activeDrops();
@@ -118,16 +146,66 @@ function refreshFinds() {
 function selectLevel() {
   nearAction = null;
   notice = null;
+  const intro = level === 'intro';
   const indoor = level === 'room';
-  get('location-name').textContent = indoor ? "Jan's Wohnzimmer" : selected.location;
-  get('caption-name').textContent = indoor ? 'Bei Jan' : selected.short;
-  get('level-name').textContent = indoor ? "JAN'S WOHNZIMMER" : 'FUNKENWALD';
-  levelDescription.textContent = indoor ? roomDescription : forestDescription;
+  stage.classList.toggle('intro-active', intro);
+  get('location-name').textContent = intro ? 'Amelies Kinderzimmer' : indoor ? "Jan's Wohnzimmer" : selected.location;
+  get('caption-name').textContent = intro ? 'Abendgeschichte' : indoor ? 'Bei Jan' : selected.short;
+  get('level-name').textContent = intro ? 'ABENDGESCHICHTE' : indoor ? "JAN'S WOHNZIMMER" : 'FUNKENWALD';
+  get('caption-tip').hidden = intro;
+  levelDescription.textContent = intro ? introDescription : indoor ? roomDescription : forestDescription;
   for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.level === level));
   game?.select(selected, progress.equipped, activeDrops().filter(({ id }) => !progress.owned.has(id)), level);
   refreshFinds();
   refreshQuest();
   save();
+}
+function finishIntro() {
+  if (level !== 'intro') return;
+  introTransitioning = false;
+  stage.classList.remove('dream-warping');
+  level = 'forest';
+  selectLevel();
+  game?.resume();
+}
+function showBusStopLine(line) {
+  if (line.camera) game?.setIntroCamera(line.camera);
+  if (line.beat) game?.setIntroBeat(line.beat);
+}
+function enterBusStop() {
+  if (level !== 'intro') return;
+  introTransitioning = true;
+  stage.classList.add('dream-warping');
+  const duration = reduceMotion ? 250 : 1180;
+  setTimeout(() => {
+    if (level !== 'intro') return;
+    game?.setIntroScene('bus-stop');
+    get('location-name').textContent = 'Bushaltestelle';
+    get('caption-name').textContent = 'Unterwegs zu Jan';
+    get('level-name').textContent = 'BUSFAHRT';
+    levelDescription.textContent = 'Amelie wartet auf den Bus. Gegenüber sind eine Tankstelle, Autos und ein Mitarbeiter.';
+    stage.classList.remove('dream-warping');
+    introTransitioning = false;
+    introFlow.start(busStopStory, {
+      onComplete: finishIntro,
+      onSkip: finishIntro,
+      onLine: showBusStopLine,
+      heading: 'AN DER BUSHALTESTELLE',
+      scene: 'bus-stop',
+    });
+  }, duration);
+}
+function beginIntro() {
+  if (level !== 'intro') return;
+  introTransitioning = false;
+  stage.classList.remove('dream-warping');
+  introFlow.start(bedroomStory, {
+    onComplete: enterBusStop,
+    onSkip: finishIntro,
+    nextLabel: 'Zur Bushaltestelle',
+    heading: 'ABENDGESCHICHTE AUS DER TONIEBOX',
+    scene: 'bedroom',
+  });
 }
 function loadSaveSlot(index) {
   const savedGame = readSaveSlot(saveSlots, index);
@@ -139,8 +217,12 @@ function loadSaveSlot(index) {
   for (const id of restored.owned) progress.owned.add(id);
   Object.assign(progress.equipped, restored.equipped);
   selected = variants.find((variant) => variant.id === savedGame.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
-  level = savedGame.level === 'room' ? 'room' : 'forest';
+  level = savedGame.level === 'room' ? 'room' : savedGame.level === 'intro' ? 'intro' : 'forest';
   selectLevel();
+  if (level === 'intro') {
+    if (gameMenu.open) gameMenu.close();
+    beginIntro();
+  }
   return true;
 }
 for (const button of levelButtons) button.addEventListener('click', () => {
@@ -166,6 +248,7 @@ try {
   spell.disabled = true;
 }
 selectLevel();
+if (level === 'intro') beginIntro();
 
 function openHandheld() {
   game.pause();
@@ -200,11 +283,12 @@ function castSpell() {
 }
 spell.addEventListener('click', useWorldAction);
 function openInventory() {
+  if (introFlow.open || introTransitioning) return;
   game?.pause();
   bag.open(selected.outfit);
 }
 function openMenu() {
-  if (handheld.open || inventory.open) return;
+  if (handheld.open || inventory.open || introFlow.open || introTransitioning) return;
   if (gameMenu.open) { gameMenu.close(); return; }
   game?.pause();
   gameMenu.showModal();
@@ -245,10 +329,11 @@ restartConfirm.addEventListener('click', () => {
   progress.owned.clear();
   for (const slot of Object.keys(progress.equipped)) progress.equipped[slot] = null;
   selected = variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
-  level = 'forest';
+  level = 'intro';
   selectLevel();
   saveStatus.textContent = `Neues Spiel gestartet in Speicherplatz ${saveSlots.activeSlot + 1}.`;
   gameMenu.close();
+  beginIntro();
 });
 inventory.addEventListener('close', () => game?.resume());
 gameMenu.addEventListener('close', () => {
@@ -258,12 +343,21 @@ gameMenu.addEventListener('close', () => {
 connectGamepadDialogs({
   inventory,
   menu: gameMenu,
+  intro: introDialogue,
   hint: get('inventory-gamepad-hint'),
   onMenu: openMenu,
   isBlocked: () => handheld.open,
 });
 document.addEventListener('keydown', (event) => {
   if (handheld.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (introTransitioning) {
+    if (event.code === 'Escape') { event.preventDefault(); finishIntro(); }
+    return;
+  }
+  if (introFlow.open) {
+    if (event.code === 'Escape') { event.preventDefault(); introFlow.skip(); }
+    return;
+  }
   const target = event.target;
   if (target.isContentEditable || target.matches?.('input, textarea, select')) return;
   if (event.code === 'KeyM') {

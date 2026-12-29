@@ -26,6 +26,16 @@
           <div class="stage" id="stage">
             <div id="viewport" class="viewport"></div>
             <div id="loot-labels" class="loot-labels" role="group" aria-label="Fundstücke in der Nähe"></div>
+            <dialog id="intro-dialogue" class="intro-dialogue" aria-labelledby="intro-dialogue-title">
+              <div class="dialogue-overline"><span data-icon="spark"></span><span data-dialogue-heading>ABENDGESCHICHTE AUS DER TONIEBOX</span><span class="dialogue-progress" data-dialogue-progress>1 / 8</span></div>
+              <p class="dialogue-kind" data-dialogue-kind>GERÄUSCH</p>
+              <h2 class="dialogue-speaker" id="intro-dialogue-title" data-dialogue-speaker>Toniebox · Geräusch</h2>
+              <p class="dialogue-text" data-dialogue-text aria-live="polite" aria-atomic="true"></p>
+              <div class="dialogue-actions">
+                <p class="dialogue-hint"><kbd>Enter</kbd> / <kbd>A / ×</kbd> weiter · <kbd>Esc</kbd> / <kbd>B / ○</kbd> überspringen</p>
+                <div><button type="button" class="menu-action-button dialogue-skip" data-dialogue-skip>Überspringen</button><button type="button" class="menu-action-button dialogue-next" data-dialogue-next>Weiter</button></div>
+              </div>
+            </dialog>
             <button type="button" class="loot-label tabletop-game-boy" id="tabletop-game-boy" aria-haspopup="dialog" aria-label="Game Boy auf dem Tisch spielen" hidden><span data-icon="gamepad"></span> Game Boy</button>
             <div class="stage-top">
               <div class="location"><span class="location-icon" data-icon="pin"></span><div><span class="location-kicker">DU BIST HIER</span><strong id="location-name">Die Sonnenlichtung</strong></div></div>
@@ -40,7 +50,7 @@
             </div>
             <p class="render-error" id="render-error" hidden>Die 3D-Welt benötigt einen Browser mit aktiviertem WebGL 2.</p>
           </div>
-          <div class="stage-caption"><span><i></i> <strong id="level-name">FUNKENWALD</strong><span class="caption-divider"></span><span id="caption-name">Sonnenlichtung</span></span><span class="caption-tip"><span data-icon="spark"></span><span id="loot-count">0 / 2 Funde</span></span></div>
+          <div class="stage-caption"><span><i></i> <strong id="level-name">FUNKENWALD</strong><span class="caption-divider"></span><span id="caption-name">Sonnenlichtung</span></span><span class="caption-tip" id="caption-tip"><span data-icon="spark"></span><span id="loot-count">0 / 2 Funde</span></span></div>
         </section>
         <aside class="sidebar" aria-label="Spieloptionen">
           <section class="panel controls" aria-labelledby="controls-heading">
