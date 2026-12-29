@@ -1,30 +1,33 @@
 const STORAGE_KEY = 'amelie-audio-v1';
-const defaults = Object.freeze({ master: .7, music: .35, effects: .55, muted: false });
+const defaults = Object.freeze({ master: .7, music: .35, effects: .55, voice: .32, muted: false });
 
 export function restoreAudioSettings(value) {
   const settings = { ...defaults };
   if (!value || typeof value !== 'object') return settings;
-  for (const key of ['master', 'music', 'effects']) {
+  for (const key of ['master', 'music', 'effects', 'voice']) {
     if (typeof value[key] === 'number' && Number.isFinite(value[key])) settings[key] = Math.max(0, Math.min(1, value[key]));
   }
   if (typeof value.muted === 'boolean') settings.muted = value.muted;
   return settings;
 }
 
+// Four deliberately different original, generative grooves. Notes are selected from
+// each chord rather than reproducing a fixed melody; one bar has 16 subdivisions.
 const scenes = {
-  bedroom: { notes: [196, 246.94, 293.66, 369.99], interval: 3.8, duration: 5.2, tone: 'sine' },
-  bus: { notes: [174.61, 220, 261.63, 329.63], interval: 3.1, duration: 4.1, tone: 'triangle' },
-  forest: { notes: [196, 246.94, 293.66, 329.63, 392], interval: 3.3, duration: 4.5, tone: 'triangle' },
-  room: { notes: [164.81, 220, 261.63, 329.63], interval: 4, duration: 4.8, tone: 'sine' },
+  bedroom: { bpm: 82, root: 55, mode: [0, 3, 7, 10], chords: [0, 5, 3, 7], lead: 'sine', swing: .08, kick: [0, 10], snare: [8], hat: [2, 6, 10, 14] },
+  bus: { bpm: 100, root: 58.27, mode: [0, 3, 7, 10], chords: [0, 3, 5, 3], lead: 'triangle', swing: .14, kick: [0, 7, 10], snare: [4, 12], hat: [2, 6, 10, 14] },
+  forest: { bpm: 94, root: 49, mode: [0, 4, 7, 11], chords: [0, 5, 9, 7], lead: 'triangle', swing: .1, kick: [0, 6, 10], snare: [4, 12], hat: [2, 6, 10, 14] },
+  room: { bpm: 88, root: 55, mode: [0, 4, 7, 11], chords: [0, 7, 5, 2], lead: 'sine', swing: .12, kick: [0, 8, 11], snare: [4, 12], hat: [2, 6, 10, 14] },
 };
 
 export function makeAudio() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { saved = null; }
   const settings = restoreAudioSettings(saved);
-  let context, master, music, effects, sceneGain, timer, scene = 'bedroom', nextTime = 0, index = 0;
-  let unlocked = false;
-  let ducked = false;
+  let context, master, music, effects, voice, sceneGain, noiseBuffer, timer;
+  let scene = 'bedroom', nextTime = 0, step = 0, unlocked = false, ducked = false;
+  const voiceNodes = new Set();
+  let pendingVoice = null;
 
   function ramp(param, value, time = .08) {
     param.cancelScheduledValues(context.currentTime);
@@ -35,40 +38,93 @@ export function makeAudio() {
     ramp(master.gain, settings.muted ? 0 : settings.master * .45);
     ramp(music.gain, settings.music * (ducked ? .55 : 1));
     ramp(effects.gain, settings.effects);
+    ramp(voice.gain, settings.voice);
   }
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* Audio remains usable without storage. */ }
   }
-  function tone(frequency, start, duration, destination, type = 'sine', volume = .1) {
+  function frequency(root, semitone) { return root * 2 ** (semitone / 12); }
+  function note(hz, start, duration, destination, type, volume, attack = .015) {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, start);
+    oscillator.frequency.setValueAtTime(hz, start);
     envelope.gain.setValueAtTime(.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(volume, start + Math.min(.55, duration / 3));
+    envelope.gain.exponentialRampToValueAtTime(volume, start + Math.min(attack, duration / 3));
     envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
     oscillator.connect(envelope).connect(destination);
     oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
     oscillator.start(start);
     oscillator.stop(start + duration + .02);
   }
+  function kick(start, destination, volume) {
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(115, start);
+    oscillator.frequency.exponentialRampToValueAtTime(48, start + .16);
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .008);
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + .22);
+    oscillator.connect(envelope).connect(destination);
+    oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+    oscillator.start(start);
+    oscillator.stop(start + .24);
+  }
+  function noise(start, duration, destination, type, cutoff, volume) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const envelope = context.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = type;
+    filter.frequency.value = cutoff;
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .008);
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    source.connect(filter).connect(envelope).connect(destination);
+    source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect(); };
+    source.start(start);
+    source.stop(start + duration + .01);
+  }
+  function scheduleStep(start) {
+    const profile = scenes[scene];
+    const beat = step % 16;
+    const bar = Math.floor(step / 16);
+    const root = frequency(profile.root, profile.chords[bar % profile.chords.length]);
+    const beatLength = 60 / profile.bpm;
+    if (beat === 0) {
+      for (const interval of profile.mode.slice(0, 3)) {
+        note(frequency(root * 2, interval), start, beatLength * 3.8, sceneGain, 'sine', .016, .35);
+      }
+    }
+    if (beat === 0 || beat === 6 || beat === 10) {
+      note(root * (beat === 10 ? 1.5 : 1), start, beatLength * .65, sceneGain, 'triangle', .075);
+    }
+    if (beat === 2 || beat === 5 || beat === 9 || beat === 14) {
+      const interval = profile.mode[(bar * 3 + beat + Math.floor(Math.random() * 2)) % profile.mode.length];
+      const octave = scene === 'bedroom' ? 8 : 4;
+      note(frequency(root * octave, interval), start, beatLength * .48, sceneGain, profile.lead, scene === 'bedroom' ? .036 : .045, .008);
+    }
+    if (profile.kick.includes(beat)) kick(start, sceneGain, scene === 'bedroom' ? .035 : .09);
+    if (profile.snare.includes(beat)) noise(start, .11, sceneGain, 'bandpass', scene === 'bedroom' ? 950 : 1600, scene === 'bedroom' ? .012 : .035);
+    if (profile.hat.includes(beat)) noise(start, .045, sceneGain, 'highpass', 4800, scene === 'bedroom' ? .007 : .014);
+  }
   function schedule() {
     if (!context || context.state !== 'running' || document.hidden) return;
-    const profile = scenes[scene];
     if (nextTime < context.currentTime) nextTime = context.currentTime + .06;
     while (nextTime < context.currentTime + .25) {
-      const pitch = profile.notes[index % profile.notes.length];
-      tone(pitch / 2, nextTime, profile.duration, sceneGain, 'sine', .09);
-      tone(profile.notes[(index * 3 + 1) % profile.notes.length], nextTime + .35, profile.duration * .8, sceneGain, profile.tone, .045);
-      index += 1;
-      nextTime += profile.interval;
+      scheduleStep(nextTime);
+      const profile = scenes[scene];
+      const subdivision = 60 / profile.bpm / 4;
+      nextTime += subdivision * (step % 2 === 0 ? 1 + profile.swing : 1 - profile.swing);
+      step += 1;
     }
   }
   function startScheduler() {
     if (timer || !context || context.state !== 'running' || document.hidden) return;
     nextTime = context.currentTime + .04;
     schedule();
-    timer = setInterval(schedule, 150);
+    timer = setInterval(schedule, 100);
   }
   function stopScheduler() {
     clearInterval(timer);
@@ -82,22 +138,34 @@ export function makeAudio() {
       master = context.createGain();
       music = context.createGain();
       effects = context.createGain();
+      voice = context.createGain();
       sceneGain = context.createGain();
       sceneGain.connect(music).connect(master).connect(context.destination);
       effects.connect(master);
+      voice.connect(master);
+      noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const samples = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
       sync();
     }
     if (context.state !== 'running') {
       try { await context.resume(); } catch { return false; }
     }
     unlocked = context.state === 'running';
-    if (unlocked) startScheduler();
+    if (unlocked) {
+      startScheduler();
+      if (pendingVoice) {
+        const line = pendingVoice;
+        pendingVoice = null;
+        playVoice(line);
+      }
+    }
     return unlocked;
   }
   function setScene(name) {
     if (!scenes[name] || name === scene) return;
     scene = name;
-    index = 0;
+    step = 0;
     if (!context) return;
     const old = sceneGain;
     ramp(old.gain, 0, .45);
@@ -112,31 +180,60 @@ export function makeAudio() {
     if (!context || context.state !== 'running' || document.hidden || settings.muted) return;
     const now = context.currentTime + .01;
     if (name === 'bell' || name === 'pickup') {
-      tone(name === 'bell' ? 660 : 523.25, now, .55, effects, 'sine', .13);
-      tone(name === 'bell' ? 990 : 783.99, now + .06, .4, effects, 'sine', .06);
+      note(name === 'bell' ? 660 : 523.25, now, .55, effects, 'sine', .13);
+      note(name === 'bell' ? 990 : 783.99, now + .06, .4, effects, 'sine', .06);
     } else if (name === 'door' || name === 'wind') {
-      const length = Math.floor(context.sampleRate * (name === 'wind' ? 1.2 : .65));
-      const buffer = context.createBuffer(1, length, context.sampleRate);
-      const samples = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
-      const source = context.createBufferSource();
+      noise(now, name === 'wind' ? 1.2 : .65, effects, 'lowpass', name === 'wind' ? 420 : 1700, .055);
+    }
+  }
+  function stopVoice() {
+    pendingVoice = null;
+    for (const item of voiceNodes) {
+      item.source.onended = null;
+      try { item.source.stop(); } catch { /* An already-ended source needs no stop. */ }
+      item.source.disconnect();
+      item.filter.disconnect();
+      item.envelope.disconnect();
+    }
+    voiceNodes.clear();
+  }
+  function playVoice(line) {
+    stopVoice();
+    if (document.hidden || settings.muted || !settings.voice ||
+        !line || (line.kind !== 'narration' && line.kind !== 'speech')) return;
+    if (!context || context.state !== 'running') {
+      pendingVoice = line;
+      return;
+    }
+    const count = Math.min(12, Math.max(3, Math.ceil(line.text.length / 14)));
+    const isTonie = line.speaker.includes('Toniebox');
+    const basePitch = isTonie ? 190 : line.kind === 'speech' ? 240 : 165;
+    for (let i = 0; i < count; i++) {
+      const start = context.currentTime + .03 + i * .12;
+      const source = context.createOscillator();
       const filter = context.createBiquadFilter();
       const envelope = context.createGain();
-      source.buffer = buffer;
-      filter.type = 'lowpass';
-      filter.frequency.value = name === 'wind' ? 420 : 1700;
-      envelope.gain.setValueAtTime(.0001, now);
-      envelope.gain.exponentialRampToValueAtTime(.055, now + .08);
-      envelope.gain.exponentialRampToValueAtTime(.0001, now + length / context.sampleRate);
-      source.connect(filter).connect(envelope).connect(effects);
-      source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect(); };
-      source.start(now);
+      source.type = 'triangle';
+      source.frequency.setValueAtTime(basePitch * (1 + ((i % 4) - 1.5) * .075), start);
+      source.frequency.linearRampToValueAtTime(basePitch * (1 + ((i % 3) - 1) * .06), start + .085);
+      filter.type = 'bandpass';
+      filter.frequency.value = (isTonie ? 700 : 950) + (i % 3) * 170;
+      filter.Q.value = 1.3;
+      envelope.gain.setValueAtTime(.0001, start);
+      envelope.gain.exponentialRampToValueAtTime(.065, start + .018);
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + .1);
+      source.connect(filter).connect(envelope).connect(voice);
+      const item = { source, filter, envelope };
+      voiceNodes.add(item);
+      source.onended = () => { voiceNodes.delete(item); source.disconnect(); filter.disconnect(); envelope.disconnect(); };
+      source.start(start);
+      source.stop(start + .11);
     }
   }
   function update(key, value) {
-    if (!(key in defaults)) return;
-    const next = restoreAudioSettings({ ...settings, [key]: value });
-    Object.assign(settings, next);
+    if (!Object.hasOwn(defaults, key)) return;
+    Object.assign(settings, restoreAudioSettings({ ...settings, [key]: value }));
+    if ((key === 'voice' && settings.voice === 0) || settings.muted) stopVoice();
     sync();
     save();
   }
@@ -146,8 +243,8 @@ export function makeAudio() {
   }
   document.addEventListener('visibilitychange', () => {
     if (!context || !unlocked) return;
-    if (document.hidden) { stopScheduler(); context.suspend().catch(() => {}); }
+    if (document.hidden) { stopVoice(); stopScheduler(); context.suspend().catch(() => {}); }
     else context.resume().then(startScheduler).catch(() => {});
   });
-  return { settings, unlock, setScene, playCue, update, setDucked };
+  return { settings, unlock, setScene, playCue, playVoice, stopVoice, update, setDucked };
 }

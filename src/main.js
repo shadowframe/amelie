@@ -38,14 +38,14 @@ function updateAudioControls() {
   audioToggle.setAttribute('aria-label', muted ? 'Ton einschalten' : 'Ton stummschalten');
   audioToggle.title = muted ? 'Ton einschalten' : 'Ton stummschalten';
   audioToggle.querySelector('[data-icon]').innerHTML = icon(muted ? 'muted' : 'sound');
-  for (const key of ['master', 'music', 'effects']) {
+  for (const key of ['master', 'music', 'effects', 'voice']) {
     const input = get(`audio-${key}`);
     input.value = Math.round(audio.settings[key] * 100);
     input.nextElementSibling.textContent = `${input.value} %`;
   }
 }
 updateAudioControls();
-for (const key of ['master', 'music', 'effects']) {
+for (const key of ['master', 'music', 'effects', 'voice']) {
   get(`audio-${key}`).addEventListener('input', (event) => {
     audio.update(key, Number(event.target.value) / 100);
     updateAudioControls();
@@ -193,6 +193,7 @@ function selectLevel() {
   save();
 }
 function finishIntro() {
+  audio.stopVoice();
   if (level !== 'intro') return;
   introTransitioning = false;
   stage.classList.remove('dream-warping');
@@ -201,9 +202,11 @@ function finishIntro() {
   game?.resume();
 }
 function showBedroomLine(line) {
+  audio.playVoice(line);
   if (line.camera) game?.setIntroCamera(line.camera);
 }
 function showBusStopLine(line) {
+  audio.playVoice(line);
   if (line.camera) game?.setIntroCamera(line.camera);
   if (line.beat) game?.setIntroBeat(line.beat);
   if (line.beat === 'chocolate') audio.playCue('bell');
@@ -211,6 +214,7 @@ function showBusStopLine(line) {
   if (line.camera === 'shelter') audio.playCue('wind');
 }
 function enterBusStop() {
+  audio.stopVoice();
   if (level !== 'intro') return;
   introTransitioning = true;
   stage.classList.add('dream-warping');

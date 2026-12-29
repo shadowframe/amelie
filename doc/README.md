@@ -152,9 +152,9 @@ Aktuelle Bedienung im Überblick:
 
 ## Musik und Geräusche
 
-`src/audio.js` erzeugt ruhige, zweistimmige Klangflächen und kurze synthetische Geräusche mit der Web Audio API. Kinderzimmer, Bushaltestelle, Wald und Wohnzimmer verwenden unterschiedliche Klangfarben; beim Szenenwechsel werden die Klangflächen überblendet. Intro-Dialoge senken die Musik ab. Es werden keine externen Audiodateien geladen und keine Dialoge gesprochen.
+`src/audio.js` erzeugt mit der Web Audio API mehrstimmige, szenenspezifische Grooves: Akkorde, Bass, eine variierende helle Stimme und synthetische Drums. Das Kinderzimmer hat einen eigenen, sanfteren Toniebox-Klang. Beim Szenenwechsel werden die Musikspuren überblendet; Intro-Dialoge senken die Musik ab. Erzähler- und Gesprächszeilen können von kurzem, unverständlichem synthetischem Gemurmel begleitet werden. Gedanken und Geräuschzeilen werden nicht vertont. Es werden keine externen Audiodateien geladen und keine Dialogtexte vorgelesen.
 
-Browser erlauben Ton meist erst nach einer Eingabe. Über das Lautsprechersymbol im Spielfeld lässt sich Ton stummschalten; im Spielmenü gibt es getrennte Regler für Gesamtlautstärke, Musik und Geräusche. Einstellungen liegen unabhängig von den Spielständen unter `amelie-audio-v1` im Browser. Beim Wechsel in einen Hintergrundtab pausiert die Wiedergabe und läuft beim Zurückkehren weiter.
+Browser erlauben Ton meist erst nach einer Eingabe. Über das Lautsprechersymbol im Spielfeld lässt sich Ton stummschalten; im Spielmenü gibt es getrennte Regler für Gesamtlautstärke, Musik, Geräusche und Dialoggemurmel. Jeder Regler kann auf `0 %` gestellt werden. Einstellungen liegen unabhängig von den Spielständen unter `amelie-audio-v1` im Browser; ältere Einstellungen erhalten für das neue Gemurmel einen Standardwert. Beim Wechsel in einen Hintergrundtab pausiert die Wiedergabe und läuft beim Zurückkehren weiter.
 
 Bei Änderungen Desktop, Touch und möglichst Kopfhörer oder Lautsprecher prüfen: erste Freigabe, Stummschaltung, Regler, Szenenwechsel und Tab-Wechsel. Falls Audio vom Browser blockiert bleibt, eine Schaltfläche im Spiel anklicken oder antippen.
 
