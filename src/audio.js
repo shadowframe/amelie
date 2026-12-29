@@ -15,7 +15,7 @@ export function restoreAudioSettings(value) {
 // each chord rather than reproducing a fixed melody; one bar has 16 subdivisions.
 const scenes = {
   bedroom: { bpm: 82, root: 55, mode: [0, 3, 7, 10], chords: [0, 5, 3, 7], lead: 'sine', swing: .08, kick: [0, 10], snare: [8], hat: [2, 6, 10, 14] },
-  bus: { bpm: 100, root: 58.27, mode: [0, 3, 7, 10], chords: [0, 3, 5, 3], lead: 'triangle', swing: .14, kick: [0, 7, 10], snare: [4, 12], hat: [2, 6, 10, 14] },
+  bus: { bpm: 100, root: 58.27, mode: [0, 3, 7, 10], chords: [0, 3, 5, 3], lead: 'sine', swing: .14, kick: [0, 7, 10], snare: [4, 12], hat: [6, 14], hatType: 'bandpass', hatCutoff: 1600, hatVolume: .006 },
   forest: { bpm: 94, root: 49, mode: [0, 4, 7, 11], chords: [0, 5, 9, 7], lead: 'triangle', swing: .1, kick: [0, 6, 10], snare: [4, 12], hat: [2, 6, 10, 14] },
   room: { bpm: 88, root: 55, mode: [0, 4, 7, 11], chords: [0, 7, 5, 2], lead: 'sine', swing: .12, kick: [0, 8, 11], snare: [4, 12], hat: [2, 6, 10, 14] },
 };
@@ -103,11 +103,11 @@ export function makeAudio() {
     if (beat === 2 || beat === 5 || beat === 9 || beat === 14) {
       const interval = profile.mode[(bar * 3 + beat + Math.floor(Math.random() * 2)) % profile.mode.length];
       const octave = scene === 'bedroom' ? 8 : 4;
-      note(frequency(root * octave, interval), start, beatLength * .48, sceneGain, profile.lead, scene === 'bedroom' ? .036 : .045, .008);
+      note(frequency(root * octave, interval), start, beatLength * .48, sceneGain, profile.lead, scene === 'bedroom' ? .036 : scene === 'bus' ? .03 : .045, .008);
     }
     if (profile.kick.includes(beat)) kick(start, sceneGain, scene === 'bedroom' ? .035 : .09);
     if (profile.snare.includes(beat)) noise(start, .11, sceneGain, 'bandpass', scene === 'bedroom' ? 950 : 1600, scene === 'bedroom' ? .012 : .035);
-    if (profile.hat.includes(beat)) noise(start, .045, sceneGain, 'highpass', 4800, scene === 'bedroom' ? .007 : .014);
+    if (profile.hat.includes(beat)) noise(start, .045, sceneGain, profile.hatType ?? 'highpass', profile.hatCutoff ?? 4800, profile.hatVolume ?? (scene === 'bedroom' ? .007 : .014));
   }
   function schedule() {
     if (!context || context.state !== 'running' || document.hidden) return;

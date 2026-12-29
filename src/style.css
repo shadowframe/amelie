@@ -79,8 +79,11 @@ h1 em{font-weight:600;color:#3d7556;letter-spacing:-.073em}
 .stage.intro-active .stage-bottom{display:none}
 .stage.intro-active .stage-top{z-index:4}
 .stage.intro-active .menu-stage-button{display:none}
+.intro-fade{position:absolute;inset:0;z-index:6;pointer-events:none;background:#171d29;opacity:0;transition:opacity .7s ease}
+.stage.intro-fading .intro-fade{opacity:1}
 .intro-dialogue[open]{position:absolute;z-index:5;inset:auto 14px 14px;width:calc(100% - 28px);max-width:660px;max-height:min(330px,calc(100% - 28px));margin:0 auto;padding:15px 17px 13px;border:1px solid #f1dfc7;border-radius:15px;background:#fffaf0f2;color:#394336;box-shadow:0 7px 30px #17271b44;backdrop-filter:blur(10px)}
-.intro-dialogue[data-scene="bus-stop"]{inset:auto 14px 14px auto;width:min(530px,calc(100% - 28px));margin:0}
+.intro-dialogue[data-scene="bus-stop"],.intro-dialogue[data-scene="train-station"],.intro-dialogue[data-scene="train-car"],.intro-dialogue[data-scene="train-destination"]{inset:auto 14px 14px auto;width:min(530px,calc(100% - 28px));margin:0}
+.intro-dialogue[data-scene="train-car"]{width:min(405px,calc(100% - 28px))}
 .stage.dream-warping .viewport{transform-origin:50% 50%;animation:dream-wobble 1.15s cubic-bezier(.3,0,.7,1) both}
 .stage.dream-warping::before{content:'';position:absolute;z-index:4;inset:-12%;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,#f5ebcb36 0%,#a89dcc4d 35%,#4d566eaa 100%),radial-gradient(ellipse at 68% 36%,#d6b8dc55,transparent 62%);filter:blur(12px);animation:dream-mist 1.15s ease-in-out both}
 @keyframes dream-wobble{0%{transform:scale(1) rotate(0);filter:blur(0) saturate(1)}25%{transform:scale(1.08,.94) rotate(1.2deg) skewX(1.5deg);filter:blur(1px) saturate(1.35) hue-rotate(-8deg)}55%{transform:scale(.93,1.07) rotate(-1.8deg) skewX(-1deg);filter:blur(4px) saturate(1.5) hue-rotate(15deg)}80%{transform:scale(1.06,.96) rotate(.8deg) skewY(1deg);filter:blur(2px) saturate(1.2)}100%{transform:scale(1) rotate(0);filter:blur(0) saturate(1)}}
@@ -124,7 +127,7 @@ kbd{display:inline-grid;place-items:center;min-width:23px;height:21px;padding:0 
 dialog{max-width:min(595px,calc(100% - 26px));max-height:calc(100dvh - 26px);width:100%;border:1px solid #dbe5d6;border-radius:18px;padding:20px;background:#fcfdf7;color:var(--ink);box-shadow:0 12px 65px #0f271c5c;overscroll-behavior:contain}
 @media(max-width:560px){.intro-dialogue[open]{inset:auto 9px 9px;width:calc(100% - 18px);padding:10px 11px 9px}.dialogue-kind{margin:6px 0 2px}.dialogue-speaker{font-size:16px}.dialogue-text{min-height:0;margin:4px 0 6px;font-size:11px;line-height:1.35}.dialogue-actions{align-items:stretch;flex-direction:column;gap:4px}.dialogue-actions>div{width:100%}.dialogue-actions .menu-action-button{flex:1;min-height:34px}.dialogue-hint{font-size:8px;line-height:1.25}}
 @media(prefers-reduced-motion:reduce){.stage.dream-warping .viewport,.stage.dream-warping::before{animation-duration:.25s}}
-@media(max-width:560px){.intro-dialogue[data-scene="bus-stop"]{inset:auto 9px 9px;width:calc(100% - 18px);margin:0}.dialogue-actions .menu-action-button{min-height:40px}}
+@media(max-width:560px){.intro-dialogue[data-scene="bus-stop"],.intro-dialogue[data-scene="train-station"],.intro-dialogue[data-scene="train-car"],.intro-dialogue[data-scene="train-destination"]{inset:auto 9px 9px;width:calc(100% - 18px);margin:0}.dialogue-actions .menu-action-button{min-height:40px}}
 dialog::backdrop{background:#122b23a8;backdrop-filter:blur(3px)}
 .game-menu-dialog{width:min(620px,calc(100% - 26px));max-width:620px;max-height:calc(100dvh - 26px);overflow-y:auto}
 .game-menu-dialog .dialog-header{margin-bottom:6px}
