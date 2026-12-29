@@ -7,6 +7,11 @@ export const roomPlan = {
   nookX: 3.98, nicheEnd: -2.52, screenX: 3.24, kitchenStart: 1.54,
 };
 export const projectorMount = { x: -3.30, y: 2.84, z: -1.55 };
+export const projectionScreen = { x: 3.089, y: 1.70, z: -.465 };
+export const storySensor = { x: 2.95, y: 1.65, z: -5.48, approach: { x: 2.3, z: -4.7, reach: 1.1 } };
+export const storyLaptop = { x: 2.95, y: 1.18, z: 3.43, approach: { x: 1.84, z: 3.43, reach: 1.25 } };
+export const storyDock = { x: -.84, y: .85, z: -2.25, approach: { x: .32, z: -2.25, reach: 1.3 } };
+export const storyDoor = { x: -4.87, y: 1.20, z: -2.64, approach: { x: -4.87, z: -2.10, reach: .85 } };
 const { minX: left, maxX: right, minZ: back, maxZ: front } = roomBounds;
 const { partitionX, partitionEnd, hallEnd, nookX, nicheEnd, screenX, kitchenStart } = roomPlan;
 export const floorBands = [
@@ -50,6 +55,6 @@ export const roomObstacles = [
 ];
 
 export const roomTheme = {
-  id: 'room', sky: '#c9bbaa', sun: '#ffdab3', sunPower: 1.82,
-  ambient: '#e5e2e1', groundLight: '#70605c', magic: '#b5efde',
+  id: 'room', sky: '#78869c', sun: '#c4cee7', sunPower: 1.05,
+  ambient: '#c3cbd6', groundLight: '#514e59', magic: '#a4e7df',
 };

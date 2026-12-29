@@ -10,8 +10,9 @@ import { introBounds, introSpawn, introTheme, makeIntroRoom } from './intro-room
 import { busStopBoardingPoint, busStopCameraShots, busStopSpawn, busStopTheme, makeBusStopScene, stationApproachPoint, stationDoorPoint, stationWalkPoint } from './bus-stop.js';
 import { makeTrainStation, trainExitEnd, trainExitStart, trainStationCameraShots, trainStationSpawn, trainStationTheme } from './train-station.js';
 import { makeTrainCar, trainCarCameraShots, trainCarFacing, trainCarSeatY, trainCarSpawn, trainCarTheme } from './train-car.js';
-import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy } from './room-layout.js';
+import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy, storySensor, storyLaptop, storyDock, storyDoor } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
+import { makeHeimscheisserCutscene } from './scenes/heimscheisserCutscene.js';
 
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,7 +27,7 @@ const bedroomCameraShots = {
   },
 };
 
-export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, onHandheld, onPickup }) {
+export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, onHandheld, onPickup, onStoryAction }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -48,7 +49,22 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   const introShotOffset = new THREE.Vector3();
   const forestActions = [{ ...rune, reach: runeReach, id: 'rune' }];
   const roomActions = [{ ...tabletopGameBoy.approach, id: 'handheld' }, { ...aquariumPoint, id: 'aquarium' }];
+  const storyPoints = [
+    { id: 'sensor', label: 'Wand-Sensor', point: storySensor },
+    { id: 'laptop', label: 'Laptop', point: storyLaptop },
+    { id: 'dock', label: 'Laptop-Dock', point: storyDock },
+    { id: 'door', label: 'Wohnungstür', point: storyDoor },
+  ];
   const projectedHandheld = new THREE.Vector3();
+  const storyButtons = storyPoints.map((entry) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'loot-label tabletop-game-boy';
+    button.textContent = entry.label;
+    button.hidden = true;
+    handheldButton.parentElement.append(button);
+    return { ...entry, button };
+  });
   const sun = new THREE.DirectionalLight();
   sun.position.set(-6.5, 13, 5);
   sun.castShadow = true;
@@ -99,6 +115,13 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   let playBounds = bounds, start = spawn, actions = forestActions;
   let width = 0, height = 0, aspect = 1.6;
   let nearbyAction = null;
+  let roomStory = { introduced: false, hasLaptop: false, cutsceneCompleted: false };
+  let cutscene = null, cutsceneElapsed = 0, restoring = null, sensorFocus = 0;
+  let returnPosition = null, returnAngle = 0;
+  const shotPosition = new THREE.Vector3(), shotTarget = new THREE.Vector3();
+  const screenPosition = new THREE.Vector3(-3.3, 2.35, -2.8);
+  const screenTarget = new THREE.Vector3(3.089, 1.70, -.465);
+  const sensorPosition = new THREE.Vector3(), sensorTarget = new THREE.Vector3(storySensor.x, storySensor.y, storySensor.z);
   let angle = .34;
   let previous = performance.now();
   const keys = new Set();
@@ -184,6 +207,9 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     scene.add(character.root);
   }
   function select(variant, equipped, drops, level) {
+    clearRoomCutscene();
+    sensorFocus = 0;
+    for (const { button } of storyButtons) button.hidden = true;
     if (world) {
       world.root.removeFromParent();
       world.dispose();
@@ -207,7 +233,9 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     forward.set(-offset.x, 0, -offset.z).normalize();
     const theme = inRoom ? roomTheme : introScene ? introTheme : variant;
     world = inRoom ? makeRoom() : introScene ? makeIntroRoom() : makeWorld(variant);
+    if (inRoom) setRoomStory(roomStory);
     loot = makeLoot(lootLayer, drops, (drop) => {
+      if (inputsBlocked()) return;
       stop();
       viewport.focus({ preventScroll: true });
       beginTravel(drop, null);
@@ -327,6 +355,9 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     keys.clear();
     cancelTravel();
   }
+  function inputsBlocked() {
+    return Boolean(cutscene || restoring || document.querySelector('dialog[open]'));
+  }
   function beginTravel(destination, heldSince, onArrive) {
     const path = currentLevel === 'room'
       ? indoorNavigation.route(character.root.position, destination)
@@ -334,11 +365,152 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     travel = path.length ? { ...path[0], path, index: 0, heldSince, onArrive } : null;
   }
   handheldButton.addEventListener('click', () => {
+    if (inputsBlocked() || currentLevel !== 'room') return;
     stop();
     viewport.focus({ preventScroll: true });
     if (nearbyAction === 'handheld') onHandheld();
-    else beginTravel(tabletopGameBoy.approach, null, onHandheld);
+    else beginTravel(tabletopGameBoy.approach, null, () => {
+      if (currentLevel === 'room' && !inputsBlocked() && nearbyAction === 'handheld') onHandheld();
+    });
   });
+  function storyEnabled(id) {
+    if (id === 'laptop') return !roomStory.hasLaptop;
+    if (id === 'dock') return roomStory.hasLaptop && !roomStory.cutsceneCompleted;
+    if (id === 'door') return roomStory.cutsceneCompleted;
+    return true;
+  }
+  function setRoomStory(story) {
+    roomStory = { introduced: Boolean(story?.introduced), hasLaptop: Boolean(story?.hasLaptop), cutsceneCompleted: Boolean(story?.cutsceneCompleted) };
+    roomActions.splice(2, roomActions.length - 2, ...storyPoints.filter(({ id }) => storyEnabled(id)).map(({ id, point }) => ({ ...point.approach, id })));
+    if (currentLevel === 'room') world?.setStoryState({ ...roomStory, cutsceneActive: Boolean(cutscene || restoring) });
+    for (const { id, button } of storyButtons) if (currentLevel !== 'room' || !storyEnabled(id)) button.hidden = true;
+    if (nearbyAction && !actions.some(({ id }) => id === nearbyAction)) {
+      nearbyAction = null;
+      onNearbyAction(null);
+    }
+  }
+  for (const { id, point, button } of storyButtons) {
+    button.addEventListener('click', () => {
+      if (currentLevel !== 'room' || inputsBlocked() || !storyEnabled(id)) return;
+      stop();
+      viewport.focus({ preventScroll: true });
+      const activate = () => {
+        if (currentLevel === 'room' && !inputsBlocked() && storyEnabled(id)
+          && Math.hypot(character.root.position.x - point.approach.x, character.root.position.z - point.approach.z) < point.approach.reach) onStoryAction?.(id);
+      };
+      if (Math.hypot(character.root.position.x - point.approach.x, character.root.position.z - point.approach.z) < point.approach.reach) activate();
+      else beginTravel(point.approach, null, activate);
+    });
+  }
+  function projectStoryButtons() {
+    for (const { id, point, button } of storyButtons) {
+      if (!storyEnabled(id) || inputsBlocked()) { button.hidden = true; continue; }
+      projectedHandheld.set(point.x, point.y + .4, point.z).project(camera);
+      const x = (1 + projectedHandheld.x) * width / 2;
+      const y = (1 - projectedHandheld.y) * height / 2;
+      button.hidden = x < 42 || x > width - 42 || y < 32 || y > height - 19;
+      const narrowDock = aspect < 1.15 && id === 'dock';
+      const labelX = narrowDock ? Math.min(width - 48, Math.max(x, width * .68)) : x;
+      const labelY = Math.max(y, narrowDock ? 165 : aspect < 1.15 ? 130 : 110);
+      if (!button.hidden) button.style.transform = `translate(${Math.round(labelX)}px,${Math.round(labelY)}px) translate(-50%,-100%)`;
+    }
+  }
+  function clearRoomCutscene() {
+    if (cutscene) {
+      world?.setProjection?.(null, false);
+      cutscene.dispose();
+      cutscene = null;
+    }
+    restoring = null;
+    returnPosition = null;
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+  }
+  function startRoomCutscene({ onLine, onCue, onFinal }) {
+    if (currentLevel !== 'room' || cutscene || restoring) return false;
+    stop();
+    sensorFocus = 0;
+    returnPosition = character.root.position.clone();
+    returnAngle = angle;
+    character.root.visible = true;
+    character.root.position.set(-2.70, .54, -1.55);
+    character.root.rotation.set(0, Math.PI / 2, 0);
+    angle = Math.PI / 2;
+    shotPosition.copy(camera.position);
+    shotTarget.copy(target);
+    cutsceneElapsed = 0;
+    cutscene = makeHeimscheisserCutscene({ onLine, onCue, onFinal });
+    sun.intensity = roomTheme.sunPower * .18;
+    hemi.intensity = .42;
+    fill.intensity = .14;
+    world.setStoryState({ ...roomStory, cutsceneActive: true });
+    world.setProjection(cutscene.texture, true);
+    return true;
+  }
+  function finishRoomCutscene(onRestored) {
+    if (!cutscene || restoring) return;
+    world.setProjection(null, false);
+    cutscene.dispose();
+    cutscene = null;
+    character.root.position.copy(returnPosition);
+    character.root.rotation.set(0, returnAngle, 0);
+    angle = returnAngle;
+    returnPosition = null;
+    world.setStoryState({ ...roomStory, cutsceneActive: false });
+    sun.intensity = roomTheme.sunPower;
+    hemi.intensity = 1.74;
+    fill.intensity = .57;
+    restoring = { elapsed: 0, position: camera.position.clone(), target: target.clone(), zoom: camera.zoom, onRestored };
+  }
+  function focusRoomSensor() {
+    if (currentLevel !== 'room' || cutscene || restoring) return;
+    sensorFocus = .001;
+  }
+  function updateRoomCamera(dt) {
+    sensorTarget.set(storySensor.x - (aspect < 1.15 ? .4 : 0), storySensor.y - (aspect < 1.15 ? .55 : 0), storySensor.z);
+    if (cutscene) {
+      const isSensor = cutsceneElapsed >= 25.5;
+      sensorPosition.set(storySensor.x - .55, storySensor.y + .15, storySensor.z + 2.7);
+      const progress = reducedMotion ? 1 : THREE.MathUtils.smoothstep(isSensor ? (cutsceneElapsed - 25.5) / 1.5 : Math.max(0, cutsceneElapsed - .5) / 2.5, 0, 1);
+      const screenZoom = (aspect < 1.15 ? 15.1 : 12.45) * Math.min(aspect * .7 / 3.33, .7 / 1.87);
+      if (isSensor) {
+        camera.position.lerpVectors(screenPosition, sensorPosition, progress);
+        target.lerpVectors(screenTarget, sensorTarget, progress);
+      } else {
+        camera.position.lerpVectors(shotPosition, screenPosition, progress);
+        target.lerpVectors(shotTarget, screenTarget, progress);
+      }
+      camera.zoom = isSensor ? THREE.MathUtils.lerp(screenZoom, 7, progress) : THREE.MathUtils.lerp(1, screenZoom, progress);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    } else if (restoring) {
+      restoring.elapsed += dt;
+      const progress = reducedMotion ? 1 : THREE.MathUtils.smoothstep(restoring.elapsed / 1.2, 0, 1);
+      camera.position.lerpVectors(restoring.position, camera.position, progress);
+      target.lerpVectors(restoring.target, target, progress);
+      camera.zoom = THREE.MathUtils.lerp(restoring.zoom, 1, progress);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (progress === 1) {
+        const callback = restoring.onRestored;
+        restoring = null;
+        callback?.();
+      }
+    } else if (sensorFocus) {
+      sensorFocus += dt;
+      const weight = reducedMotion ? (sensorFocus < 1.6 ? 1 : 0) : Math.min(1, sensorFocus * 3, Math.max(0, (2.1 - sensorFocus) * 2));
+      sensorPosition.set(storySensor.x - .8, storySensor.y + .3, storySensor.z + 2.8);
+      camera.position.lerp(sensorPosition, weight);
+      target.lerp(sensorTarget, weight);
+      camera.zoom = THREE.MathUtils.lerp(1, 4, weight);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (sensorFocus >= 2.1) { sensorFocus = 0; camera.zoom = 1; camera.updateProjectionMatrix(); }
+    }
+  }
   function projectHandheld() {
     projectedHandheld.set(tabletopGameBoy.x, tabletopGameBoy.y + .40, tabletopGameBoy.z).project(camera);
     const x = (1 + projectedHandheld.x) * width / 2;
@@ -357,7 +529,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     beginTravel(hit, pointerSince);
   }
   viewport.addEventListener('pointerdown', (event) => {
-    if (introScene || !character || event.button !== 0 || !event.isPrimary || activePointer !== null) return;
+    if (introScene || inputsBlocked() || !character || event.button !== 0 || !event.isPrimary || activePointer !== null) return;
     event.preventDefault();
     viewport.focus({ preventScroll: true });
     keys.clear();
@@ -367,7 +539,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     pointAt(event);
   });
   viewport.addEventListener('pointermove', (event) => {
-    if (event.pointerId === activePointer) pointAt(event);
+    if (!inputsBlocked() && event.pointerId === activePointer) pointAt(event);
   });
   function release(event) {
     if (event.pointerId !== activePointer) return;
@@ -381,7 +553,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   viewport.addEventListener('pointercancel', release);
   viewport.addEventListener('lostpointercapture', release);
   document.addEventListener('keydown', (event) => {
-    if (!movementKeys.has(event.code) || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
+    if (!movementKeys.has(event.code) || event.ctrlKey || event.metaKey || event.altKey || inputsBlocked()) return;
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
     if (!event.code.startsWith('Shift')) {
       if (travel || activePointer !== null) cancelTravel();
@@ -405,7 +577,8 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     const dt = Math.min(Math.max(0, (now - previous) / 1000), .05);
     previous = now;
     const position = character.root.position;
-    if (introScene) {
+    if (inputsBlocked()) stop();
+    if (introScene || inputsBlocked()) {
       controller.x = 0;
       controller.y = 0;
       controller.running = false;
@@ -451,18 +624,19 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
     }
     const age = (now - castTime) / 1000;
-    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0, introSeated);
+    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0, introSeated || Boolean(cutscene));
     const destination = travel?.path.at(-1);
     marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
     if (marker.visible) marker.position.set(destination.x, .026, destination.z);
-    let near = null;
-    for (const action of actions) {
-      if ((action.x - position.x) ** 2 + (action.z - position.z) ** 2 >= action.reach ** 2) continue;
+    let near = null, nearestDistance = Infinity;
+    if (!inputsBlocked()) for (const action of actions) {
+      const distance = (action.x - position.x) ** 2 + (action.z - position.z) ** 2;
+      if (distance >= action.reach ** 2 || distance >= nearestDistance) continue;
+      nearestDistance = distance;
       near = action.id;
-      break;
     }
     if (near !== nearbyAction) { nearbyAction = near; onNearbyAction(near); }
-    const found = loot.collect(position, now);
+    const found = inputsBlocked() ? null : loot.collect(position, now);
     if (found) onPickup(found);
     burst.visible = age >= 0 && age < 1.15;
     flash.intensity = burst.visible ? (1 - age / 1.15) * 7 : 0;
@@ -476,12 +650,18 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     }
     if (introScene) world.animate(now / 1000, !reducedMotion, character.root);
     else world.animate(reducedMotion ? 0 : now / 1000);
+    if (cutscene) cutsceneElapsed = cutscene.update(dt);
     frameCamera(dt);
-    if (currentLevel === 'room') projectHandheld();
+    updateRoomCamera(dt);
+    if (currentLevel === 'room') {
+      if (cutscene || restoring) handheldButton.hidden = true;
+      else projectHandheld();
+      projectStoryButtons();
+    }
     loot.animate(now, !reducedMotion, camera, width, height);
     renderer.render(scene, camera);
     // Pause outside Three's frame callback, after it queues its next frame.
-    if (near === 'handheld' && onArrive) queueMicrotask(onArrive);
+    if (onArrive) queueMicrotask(onArrive);
   }
   function pause() {
     stop();
@@ -492,5 +672,5 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     renderer.setAnimationLoop(frame);
   }
   resume();
-  return { select, stop, pause, resume, cast, setOutfit, setIntroScene, setIntroCamera, setIntroBeat, inspectAquarium: () => { if (currentLevel === 'room') world.inspect(); }, equip: (equipped) => character.equip(equipped) };
+  return { select, stop, pause, resume, cast, setOutfit, setIntroScene, setIntroCamera, setIntroBeat, setRoomStory, focusRoomSensor, startRoomCutscene, finishRoomCutscene, inspectAquarium: () => { if (currentLevel === 'room') world.inspect(); }, equip: (equipped) => character.equip(equipped) };
 }

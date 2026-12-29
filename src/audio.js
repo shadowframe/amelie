@@ -184,6 +184,18 @@ export function makeAudio() {
       note(name === 'bell' ? 990 : 783.99, now + .06, .4, effects, 'sine', .06);
     } else if (name === 'door' || name === 'wind') {
       noise(now, name === 'wind' ? 1.2 : .65, effects, 'lowpass', name === 'wind' ? 420 : 1700, .055);
+    } else if (name === 'projector') {
+      noise(now, .045, effects, 'bandpass', 1300, .12);
+      note(145, now, .11, effects, 'square', .045, .003);
+      noise(now + .14, .035, effects, 'bandpass', 1800, .085);
+    } else if (name === 'static') {
+      noise(now, .28, effects, 'bandpass', 3200, .09);
+    } else if (name === 'lock') {
+      for (const offset of [0, .13]) {
+        noise(now + offset, .035, effects, 'highpass', 2600, .09);
+        note(1250, now + offset, .12, effects, 'triangle', .06, .002);
+        note(1870, now + offset, .08, effects, 'sine', .035, .002);
+      }
     }
   }
   function stopVoice() {
@@ -206,21 +218,22 @@ export function makeAudio() {
       return;
     }
     const count = Math.min(12, Math.max(3, Math.ceil(line.text.length / 14)));
-    const isTonie = line.speaker.includes('Toniebox');
-    const basePitch = isTonie ? 190 : line.kind === 'speech' ? 240 : 165;
+    const isHeimscheisser = line.voice === 'heimscheisser';
+    const isTonie = line.speaker?.includes('Toniebox');
+    const basePitch = isHeimscheisser ? 105 : isTonie ? 190 : line.kind === 'speech' ? 240 : 165;
     for (let i = 0; i < count; i++) {
       const start = context.currentTime + .03 + i * .12;
       const source = context.createOscillator();
       const filter = context.createBiquadFilter();
       const envelope = context.createGain();
-      source.type = 'triangle';
+      source.type = isHeimscheisser ? 'sawtooth' : 'triangle';
       source.frequency.setValueAtTime(basePitch * (1 + ((i % 4) - 1.5) * .075), start);
       source.frequency.linearRampToValueAtTime(basePitch * (1 + ((i % 3) - 1) * .06), start + .085);
       filter.type = 'bandpass';
-      filter.frequency.value = (isTonie ? 700 : 950) + (i % 3) * 170;
-      filter.Q.value = 1.3;
+      filter.frequency.value = (isHeimscheisser ? 520 : isTonie ? 700 : 950) + (i % 3) * (isHeimscheisser ? 80 : 170);
+      filter.Q.value = isHeimscheisser ? 2 : 1.3;
       envelope.gain.setValueAtTime(.0001, start);
-      envelope.gain.exponentialRampToValueAtTime(.065, start + .018);
+      envelope.gain.exponentialRampToValueAtTime(isHeimscheisser ? .045 : .065, start + .018);
       envelope.gain.exponentialRampToValueAtTime(.0001, start + .1);
       source.connect(filter).connect(envelope).connect(voice);
       const item = { source, filter, envelope };

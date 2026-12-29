@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { floorBands, furniture, projectorMount, roomBounds, roomPlan, tabletopGameBoy } from './room-layout.js';
+import { floorBands, furniture, projectionScreen, projectorMount, roomBounds, roomPlan, storyDock, storyLaptop, storySensor, tabletopGameBoy } from './room-layout.js';
 
 const wood = ['#805237', '#87573a', '#8e5d3e', '#935e3d', '#996347', '#a16b4b', '#a37051'];
 const walnut = '#67432f';
@@ -141,7 +141,7 @@ export function makeRoom() {
     box(screenX - .065, 1.46, screenZ + (i - 20.5) * .089, .071, 2.87, .062, slatColors[i % slatColors.length]);
   }
   box(screenX - .119, 1.70, screenZ + .025, .049, 1.94, 3.40, '#ae9a83');
-  box(screenX - .151, 1.70, screenZ + .025, .021, 1.87, 3.33, '#f2ebdd', 'glow');
+  // The screen surface is a separate mesh so a live projection can replace it.
   box(screenX - .155, .737, screenZ + .025, .050, .034, 3.41, '#817261');
   for (const z of [-3.02, -1.94]) {
     box(partitionX + .123, 1.88, z, .094, 1.51, .81, '#292522');
@@ -267,7 +267,7 @@ export function makeRoom() {
       local((col + .5) * tile - w / 2, 1.22 + row * .175, -edge + .052,
         tile - .01, .163, .042, tiles[(row + col * 3) % tiles.length], 'trim');
     }
-    local(-tall / 2, 1.684, -edge + .49, countertop - .09, .022, .052, '#f4d8a4', 'glow');
+    local(-tall / 2, 1.684, -edge + .49, countertop - .09, .022, .052, '#bcac8d', 'glow');
     if (main) {
       const x = w * .087, z = .10;
       local(x, 1.131, z, .655, .019, .497, '#898b84');
@@ -427,9 +427,100 @@ export function makeRoom() {
     entries.length = 0;
   }
 
+  // Story props are separate from the room's static batches so their visibility
+  // can change without altering furniture geometry or navigation.
+  const storyMaterial = (color, options = {}) => own(new THREE.MeshStandardMaterial({ color, roughness: .7, ...options }));
+  const silver = storyMaterial('#bfc5c8', { metalness: .65, roughness: .38 });
+  const dark = storyMaterial('#1b1e22');
+  const cloth = storyMaterial('#b4aaa0', { roughness: 1 });
+  const red = storyMaterial('#ff1a1a', { emissive: '#ff1a1a', emissiveIntensity: 2 });
+  const display = own(new THREE.MeshBasicMaterial({ color: '#91d9f3' }));
+  function propBox(parent, material, x, y, z, w, h, d, rotation = 0) {
+    const mesh = new THREE.Mesh(cube, material);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    mesh.rotation.x = rotation;
+    parent.add(mesh);
+    return mesh;
+  }
+  const sensor = new THREE.Group();
+  sensor.position.set(storySensor.x, storySensor.y, storySensor.z);
+  propBox(sensor, dark, 0, 0, 0, .30, .22, .16);
+  propBox(sensor, red, 0, 0, .085, .085, .085, .015);
+  const sensorLight = new THREE.PointLight('#ff1a1a', .8, 1.6, 2);
+  sensorLight.position.set(0, 0, .16);
+  sensor.add(sensorLight);
+  root.add(sensor);
+
+  const hiddenLaptop = new THREE.Group();
+  hiddenLaptop.position.set(storyLaptop.x, 1.145, storyLaptop.z);
+  propBox(hiddenLaptop, silver, 0, .025, 0, .59, .05, .40);
+  propBox(hiddenLaptop, cloth, -.14, .063, 0, .37, .035, .46, .025);
+  propBox(hiddenLaptop, cloth, -.31, .035, 0, .045, .10, .46, 0);
+  root.add(hiddenLaptop);
+
+  const dockLaptop = new THREE.Group();
+  dockLaptop.position.set(storyDock.x, .56, storyDock.z);
+  propBox(dockLaptop, silver, 0, .025, 0, .56, .05, .38);
+  propBox(dockLaptop, dark, 0, .053, .02, .49, .009, .25);
+  propBox(dockLaptop, silver, 0, .225, -.18, .56, .37, .035, -.12);
+  propBox(dockLaptop, display, 0, .225, -.155, .49, .30, .01, -.12);
+  root.add(dockLaptop);
+  function setStoryState({ hasLaptop = false, cutsceneCompleted = false, cutsceneActive = false } = {}) {
+    hiddenLaptop.visible = !hasLaptop;
+    dockLaptop.visible = cutsceneActive || cutsceneCompleted;
+  }
+  setStoryState();
+
+  const screenOriginal = own(new THREE.MeshBasicMaterial({ color: '#f2ebdd' }));
+  const screenProjection = own(new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  const screen = new THREE.Mesh(cube, screenOriginal);
+  screen.position.set(projectionScreen.x, projectionScreen.y, projectionScreen.z);
+  screen.scale.set(.021, 1.87, 3.33);
+  root.add(screen);
+
+  const projection = new THREE.Group();
+  const beamStart = new THREE.Vector3(projectorMount.x + .29, projectorMount.y, projectorMount.z);
+  const beamEnd = new THREE.Vector3(projectionScreen.x - .02, projectionScreen.y, projectionScreen.z);
+  const beamAxis = beamEnd.clone().sub(beamStart);
+  const beamMaterial = own(new THREE.MeshBasicMaterial({
+    color: '#d8eaff', transparent: true, opacity: .055, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  const beam = new THREE.Mesh(own(new THREE.CylinderGeometry(1.38, .025, beamAxis.length(), 32, 1, true)), beamMaterial);
+  beam.position.copy(beamStart).add(beamEnd).multiplyScalar(.5);
+  beam.quaternion.setFromUnitVectors(up, beamAxis.clone().normalize());
+  projection.add(beam);
+  const dustPositions = [];
+  for (let i = 0; i < 80; i++) {
+    const t = .1 + random() * .85;
+    const spread = t * .8;
+    dustPositions.push(
+      beamStart.x + beamAxis.x * t,
+      beamStart.y + beamAxis.y * t + (random() - .5) * spread,
+      beamStart.z + beamAxis.z * t + (random() - .5) * spread * 1.7,
+    );
+  }
+  const dustGeometry = own(new THREE.BufferGeometry());
+  dustGeometry.setAttribute('position', new THREE.Float32BufferAttribute(dustPositions, 3));
+  const dustMaterial = own(new THREE.PointsMaterial({ color: '#e5f3ff', size: .025, transparent: true, opacity: .55, depthWrite: false }));
+  const dust = new THREE.Points(dustGeometry, dustMaterial);
+  projection.add(dust);
+  const projectionLight = new THREE.PointLight('#b9d9ff', 2, 4, 2);
+  projectionLight.position.copy(beamEnd).add(new THREE.Vector3(-.6, 0, 0));
+  projection.add(projectionLight);
+  projection.visible = false;
+  root.add(projection);
+  function setProjection(texture, enabled) {
+    const active = Boolean(enabled && texture);
+    screenProjection.map = active ? texture : null;
+    screenProjection.needsUpdate = true;
+    screen.material = active ? screenProjection : screenOriginal;
+    projection.visible = active;
+  }
+
   const glassMaterial = own(new THREE.MeshBasicMaterial({ color: '#6ec6ba', transparent: true, opacity: .14, depthWrite: false }));
   const waterMaterial = own(new THREE.MeshBasicMaterial({ color: '#48bfab', transparent: true, opacity: .13, depthWrite: false }));
-  const lampMaterial = own(new THREE.MeshStandardMaterial({ color: '#a7f3d9', emissive: '#48f5c2', roughness: .43 }));
+  const lampMaterial = own(new THREE.MeshStandardMaterial({ color: '#8cf4ed', emissive: '#19dfd4', roughness: .43 }));
   function tankPart(material, x, y, z, w, h, d, order = 0) {
     const mesh = new THREE.Mesh(cube, material);
     mesh.position.set(x, y, z);
@@ -443,10 +534,10 @@ export function makeRoom() {
   tankPart(waterMaterial, tx, 2.131, tz - .041, tank.w - .068, .014, tank.d - .119, 3);
   tankPart(lampMaterial, tx, 2.148, tz + .377, tank.w - .15, .029, .051);
   tankPart(lampMaterial, tx, 2.148, tz - .408, tank.w - .15, .029, .051);
-  const tankLight = new THREE.PointLight('#55efbf', 0, 3.2, 2);
+  const tankLight = new THREE.PointLight('#35e8dd', 0, 3.2, 2);
   tankLight.position.set(tx, 2.03, tz + .33).applyMatrix4(tankTransform);
   root.add(tankLight);
-  const windowLight = new THREE.PointLight('#fff0ce', 2.25, 4.1, 2);
+  const windowLight = new THREE.PointLight('#c2d5ee', 1.1, 4.1, 2);
   windowLight.position.set(windowX, 2.25, windowZ + .53);
   root.add(windowLight);
 
@@ -512,6 +603,7 @@ export function makeRoom() {
     lastTime = time;
     if (!initial && !dt) return;
     swimTime += dt * (1 + 1.35 * activity);
+    if (projection.visible) dust.position.y = Math.sin(swimTime * .8) * .045;
     for (let i = 0; i < fish.length; i++) {
       const { scale, rx, rz, y, z, phase, speed } = fish[i];
       const angle = swimTime * speed + phase;
@@ -548,5 +640,5 @@ export function makeRoom() {
     clearTimeout(inspectTimer);
     for (let i = resources.length - 1; i >= 0; i--) resources[i].dispose();
   }
-  return { root, animate, inspect, dispose };
+  return { root, animate, inspect, setStoryState, setProjection, dispose };
 }
