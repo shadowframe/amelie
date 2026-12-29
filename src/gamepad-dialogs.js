@@ -1,0 +1,166 @@
+import { getStandardGamepad, isGamepadButtonDown, standardGamepadButtons } from './gamepad.js';
+
+const AXIS_DEADZONE = .55;
+const INITIAL_REPEAT_DELAY = 360;
+const REPEAT_INTERVAL = 125;
+
+function directionOf(gamepad) {
+  if (isGamepadButtonDown(gamepad, standardGamepadButtons.up) || isGamepadButtonDown(gamepad, standardGamepadButtons.left)) return -1;
+  if (isGamepadButtonDown(gamepad, standardGamepadButtons.down) || isGamepadButtonDown(gamepad, standardGamepadButtons.right)) return 1;
+  const x = gamepad.axes[0] ?? 0;
+  const y = gamepad.axes[1] ?? 0;
+  if (Math.max(Math.abs(x), Math.abs(y)) < AXIS_DEADZONE) return 0;
+  return Math.abs(y) >= Math.abs(x) ? Math.sign(y) : Math.sign(x);
+}
+
+export function connectGamepadDialogs({ inventory, menu, hint, onMenu, isBlocked }) {
+  let frame = 0;
+  let activeIndex = -1;
+  let previousConfirm = false;
+  let previousCancel = false;
+  let previousMenu = false;
+  let heldDirection = 0;
+  let nextRepeatAt = 0;
+
+  function clearFocus() {
+    for (const dialog of [inventory, menu]) {
+      for (const element of dialog.querySelectorAll('.gamepad-focus')) element.classList.remove('gamepad-focus');
+    }
+  }
+
+  function firstAction(dialog) {
+    if (dialog === inventory) return dialog.querySelector('#bag-items button[data-item]') ?? dialog.querySelector('.close-button');
+    return dialog.querySelector('.level-option[aria-pressed="true"]') ?? dialog.querySelector('.level-option') ?? dialog.querySelector('.close-button');
+  }
+
+  function focusControl(dialog, element) {
+    if (!element) return;
+    clearFocus();
+    element.classList.add('gamepad-focus');
+    element.focus();
+  }
+
+  function focusFirstAction(dialog) {
+    focusControl(dialog, firstAction(dialog));
+  }
+
+  function moveFocus(dialog, direction) {
+    const controls = dialog === menu
+      ? dialog.querySelectorAll('.level-option:not(:disabled)')
+      : dialog.querySelectorAll('button:not(:disabled)');
+    if (!controls.length) return;
+    const current = Array.prototype.indexOf.call(controls, document.activeElement);
+    const next = (current < 0 ? (direction > 0 ? -1 : 0) : current) + direction;
+    focusControl(dialog, controls[(next + controls.length) % controls.length]);
+  }
+
+  function activateFocus(dialog) {
+    let control = dialog.querySelector('.gamepad-focus') ?? document.activeElement;
+    if (!dialog.contains(control) || !control.matches('button:not(:disabled)')) control = firstAction(dialog);
+    if (!control) return;
+    const itemId = dialog === inventory ? control.dataset.item : null;
+    control.click();
+    if (!dialog.open || !itemId) return;
+    for (const button of dialog.querySelectorAll('#bag-items button[data-item]')) {
+      if (button.dataset.item === itemId) { focusControl(dialog, button); break; }
+    }
+  }
+
+  function resetButtons() {
+    previousConfirm = false;
+    previousCancel = false;
+    previousMenu = false;
+    heldDirection = 0;
+    nextRepeatAt = 0;
+  }
+
+  function stopPolling() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  function poll(now) {
+    frame = 0;
+    const gamepad = getStandardGamepad();
+    if (!gamepad) { updateAvailability(); return; }
+    frame = requestAnimationFrame(poll);
+    if (gamepad.index !== activeIndex) {
+      activeIndex = gamepad.index;
+      resetButtons();
+    }
+
+    const confirm = isGamepadButtonDown(gamepad, standardGamepadButtons.confirm);
+    const cancel = isGamepadButtonDown(gamepad, standardGamepadButtons.cancel);
+    const menuButton = isGamepadButtonDown(gamepad, standardGamepadButtons.menu);
+    const confirmPressed = confirm && !previousConfirm;
+    const cancelPressed = cancel && !previousCancel;
+    const menuPressed = menuButton && !previousMenu;
+    previousConfirm = confirm;
+    previousCancel = cancel;
+    previousMenu = menuButton;
+
+    if (isBlocked()) { heldDirection = 0; return; }
+    const activeDialog = inventory.open ? inventory : menu.open ? menu : null;
+    if (menuPressed) {
+      heldDirection = 0;
+      if (activeDialog) activeDialog.close();
+      else { onMenu(); if (menu.open) focusFirstAction(menu); }
+      return;
+    }
+    if (!activeDialog) { heldDirection = 0; return; }
+    if (cancelPressed) { activeDialog.close(); heldDirection = 0; return; }
+    if (confirmPressed) activateFocus(activeDialog);
+
+    const direction = directionOf(gamepad);
+    if (!direction) { heldDirection = 0; return; }
+    if (direction !== heldDirection) {
+      heldDirection = direction;
+      moveFocus(activeDialog, direction);
+      nextRepeatAt = now + INITIAL_REPEAT_DELAY;
+    } else if (now >= nextRepeatAt) {
+      moveFocus(activeDialog, direction);
+      nextRepeatAt = now + REPEAT_INTERVAL;
+    }
+  }
+
+  function updateAvailability() {
+    const gamepad = getStandardGamepad();
+    hint.hidden = !gamepad;
+    if (!gamepad) {
+      stopPolling();
+      activeIndex = -1;
+      resetButtons();
+      clearFocus();
+      return;
+    }
+    if (document.hidden) { stopPolling(); return; }
+    if (!frame) frame = requestAnimationFrame(poll);
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) stopPolling();
+    else updateAvailability();
+  }
+
+  for (const dialog of [inventory, menu]) {
+    dialog.addEventListener('close', clearFocus);
+    dialog.addEventListener('pointerdown', clearFocus);
+    dialog.addEventListener('keydown', clearFocus);
+  }
+  window.addEventListener('gamepadconnected', updateAvailability);
+  window.addEventListener('gamepaddisconnected', updateAvailability);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  updateAvailability();
+
+  return () => {
+    stopPolling();
+    for (const dialog of [inventory, menu]) {
+      dialog.removeEventListener('close', clearFocus);
+      dialog.removeEventListener('pointerdown', clearFocus);
+      dialog.removeEventListener('keydown', clearFocus);
+    }
+    window.removeEventListener('gamepadconnected', updateAvailability);
+    window.removeEventListener('gamepaddisconnected', updateAvailability);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}

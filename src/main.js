@@ -1,18 +1,19 @@
 import './style.css';
-import { icon, portrait } from './art.js';
+import { icon } from './art.js';
 import { makeGame } from './game.js';
 import { makeHandheld } from './handheld.js';
 import { makeInventoryView } from './inventory-view.js';
+import { connectGamepadDialogs } from './gamepad-dialogs.js';
 import { dropsByWorld, items } from './items.js';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from './progress.js';
-import { variants } from './variants.js';
+import { DEFAULT_VARIANT_ID, variants } from './variants.js';
 
 for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = icon(node.dataset.icon);
 const get = (id) => document.getElementById(id);
 const storageKey = 'amelie-funkenwald-v1';
 let saved;
 try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { saved = null; }
-let selected = variants.find((variant) => variant.id === saved?.variant) ?? variants[0];
+const selected = variants.find((variant) => variant.id === saved?.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
 let level = saved?.level === 'room' ? 'room' : 'forest';
 const progress = restoreProgress(saved);
 let nearAction = null;
@@ -22,9 +23,9 @@ let game;
 const stage = get('stage');
 const spell = get('spell');
 const inventory = get('inventory');
+const gameMenu = get('game-menu');
 const handheld = get('handheld');
 const minigame = makeHandheld(handheld);
-const variantList = get('variants');
 const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
 const forestDescription = levelDescription.textContent;
@@ -84,9 +85,6 @@ function refreshFinds() {
   get('loot-count').textContent = `${found} / ${drops.length} Funde`;
   bag.updateCount();
 }
-function syncOutfitButtons() {
-  for (const button of variantList.children) button.setAttribute('aria-pressed', String(button.dataset.variant === selected.id));
-}
 function selectLevel() {
   nearAction = null;
   notice = null;
@@ -94,34 +92,12 @@ function selectLevel() {
   get('location-name').textContent = indoor ? 'Amelies Wohnzimmer' : selected.location;
   get('caption-name').textContent = indoor ? 'Bei Amelie' : selected.short;
   get('level-name').textContent = indoor ? 'WOHNZIMMER' : 'FUNKENWALD';
-  get('variant-kicker').textContent = indoor ? 'CHARAKTER' : 'CHARAKTER & WELT';
-  get('variant-description').textContent = indoor ? 'Drei Looks für Amelie.' : 'Drei Looks, drei Stimmungen.';
-  variantList.setAttribute('aria-label', indoor ? 'Amelies Look auswählen' : 'Amelie und Welt auswählen');
   levelDescription.textContent = indoor ? roomDescription : forestDescription;
   for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.level === level));
-  syncOutfitButtons();
   game?.select(selected, progress.equipped, activeDrops().filter(({ id }) => !progress.owned.has(id)), level);
   refreshFinds();
   refreshQuest();
   save();
-}
-for (const variant of variants) {
-  const button = document.createElement('button');
-  button.className = 'variant';
-  button.type = 'button';
-  button.dataset.variant = variant.id;
-  button.innerHTML = `${portrait(variant)}<span><strong>${variant.name}</strong><small>${variant.mood}</small></span><span class="variant-check" data-icon="check">${icon('check')}</span>`;
-  button.addEventListener('click', () => {
-    if (variant === selected) return;
-    selected = variant;
-    if (level === 'room') {
-      game?.stop();
-      game?.setOutfit(variant.outfit, progress.equipped);
-      syncOutfitButtons();
-      save();
-    } else selectLevel();
-  });
-  variantList.append(button);
 }
 for (const button of levelButtons) button.addEventListener('click', () => {
   if (level === button.dataset.level) return;
@@ -180,21 +156,45 @@ function castSpell() {
 }
 spell.addEventListener('click', useWorldAction);
 function openInventory() {
-  game?.stop();
-  bag.open();
+  game?.pause();
+  bag.open(selected.outfit);
+}
+function openMenu() {
+  if (handheld.open || inventory.open) return;
+  if (gameMenu.open) { gameMenu.close(); return; }
+  game?.pause();
+  gameMenu.showModal();
+  gameMenu.querySelector('.level-option[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 get('inventory-open').addEventListener('click', openInventory);
+get('menu-open').addEventListener('click', openMenu);
+inventory.addEventListener('close', () => game?.resume());
+gameMenu.addEventListener('close', () => game?.resume());
+connectGamepadDialogs({
+  inventory,
+  menu: gameMenu,
+  hint: get('inventory-gamepad-hint'),
+  onMenu: openMenu,
+  isBlocked: () => handheld.open,
+});
 document.addEventListener('keydown', (event) => {
   if (handheld.open || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (target.isContentEditable || target.matches?.('input, textarea, select')) return;
-  if (event.code === 'KeyI') {
+  if (event.code === 'KeyM') {
     event.preventDefault();
-    if (inventory.open) inventory.close();
-    else openInventory();
+    if (!inventory.open) openMenu();
     return;
   }
-  if (inventory.open) return;
+  if (event.code === 'KeyI') {
+    event.preventDefault();
+    if (!gameMenu.open) {
+      if (inventory.open) inventory.close();
+      else openInventory();
+    }
+    return;
+  }
+  if (inventory.open || gameMenu.open) return;
   if (event.code === 'KeyE' && (level === 'room' || !progress.discovered)) {
     event.preventDefault();
     useWorldAction();
@@ -221,7 +221,7 @@ fullscreen.addEventListener('click', async () => {
 });
 document.addEventListener('fullscreenchange', refreshFullscreen);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !inventory.open && !handheld.open && stage.classList.contains('expanded')) {
+  if (event.key === 'Escape' && !inventory.open && !gameMenu.open && !handheld.open && stage.classList.contains('expanded')) {
     stage.classList.remove('expanded');
     refreshFullscreen();
   }

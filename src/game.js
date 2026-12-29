@@ -3,6 +3,7 @@ import { makeCharacter } from './character.js';
 import { makeLoot } from './loot.js';
 import { makeWorld } from './world.js';
 import { clampPoint, move } from './movement.js';
+import { getStandardGamepad, isGamepadButtonDown, standardGamepadButtons } from './gamepad.js';
 import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
 import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy } from './room-layout.js';
@@ -20,7 +21,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   renderer.toneMappingExposure = 1.20;
   viewport.append(renderer.domElement);
   viewport.tabIndex = 0;
-  viewport.setAttribute('aria-label', '3D-Welt. WASD zum Bewegen, Shift zum Rennen.');
+  viewport.setAttribute('aria-label', '3D-Welt. WASD, linker Stick oder Steuerkreuz zum Bewegen. Shift oder L3 zum Rennen.');
 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 90);
@@ -79,6 +80,30 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   let angle = .34;
   let previous = performance.now();
   const keys = new Set();
+  const controller = { x: 0, y: 0, running: false };
+
+  function updateControllerInput() {
+    const gamepad = getStandardGamepad();
+    if (!gamepad) {
+      controller.x = 0;
+      controller.y = 0;
+      controller.running = false;
+      return false;
+    }
+    const axisX = gamepad.axes[0] ?? 0;
+    const axisY = gamepad.axes[1] ?? 0;
+    const magnitude = Math.hypot(axisX, axisY);
+    if (magnitude > .18) {
+      const strength = (Math.min(magnitude, 1) - .18) / .82;
+      controller.x = axisX / magnitude * strength;
+      controller.y = -axisY / magnitude * strength;
+    } else {
+      controller.x = Number(isGamepadButtonDown(gamepad, standardGamepadButtons.right)) - Number(isGamepadButtonDown(gamepad, standardGamepadButtons.left));
+      controller.y = Number(isGamepadButtonDown(gamepad, standardGamepadButtons.up)) - Number(isGamepadButtonDown(gamepad, standardGamepadButtons.down));
+    }
+    controller.running = isGamepadButtonDown(gamepad, standardGamepadButtons.sprint);
+    return controller.x !== 0 || controller.y !== 0;
+  }
 
   function resize() {
     width = viewport.clientWidth;
@@ -254,7 +279,8 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     const dt = Math.min(Math.max(0, (now - previous) / 1000), .05);
     previous = now;
     const position = character.root.position;
-    const next = move(position, keys, travel, now, dt, right, forward, playBounds);
+    if (updateControllerInput() && (travel || activePointer !== null)) cancelTravel();
+    const next = move(position, keys, travel, now, dt, right, forward, playBounds, controller);
     if (indoor && !travel && next.speed) {
       indoorNavigation.slide(position, next, next);
       next.speed = Math.hypot(next.x - position.x, next.z - position.z) / dt;

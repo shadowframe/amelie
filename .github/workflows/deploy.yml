@@ -28,6 +28,7 @@ jobs:
           path: ./dist
 
   deploy:
+    if: github.repository == 'shadowframe/amelie-pages'
     needs: build
     runs-on: ubuntu-latest
     permissions:
