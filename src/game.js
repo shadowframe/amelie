@@ -7,7 +7,7 @@ import { getStandardGamepad, isGamepadButtonDown, standardGamepadButtons } from 
 import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
 import { introBounds, introSpawn, introTheme, makeIntroRoom } from './intro-room.js';
-import { busStopBoardingPoint, busStopCameraShots, busStopSpawn, busStopTheme, makeBusStopScene } from './bus-stop.js';
+import { busStopBoardingPoint, busStopCameraShots, busStopSpawn, busStopTheme, makeBusStopScene, stationApproachPoint, stationDoorPoint, stationWalkPoint } from './bus-stop.js';
 import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme, tabletopGameBoy } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
 
@@ -257,24 +257,36 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     introCameraShot = busStopCameraShots[shotName] ?? busStopCameraShots.wide;
     resize();
   }
-  function setIntroBeat(beat) {
-    if (!introScene) return;
-    world?.setBeat?.(beat, !reducedMotion);
-    if (beat !== 'boarding') return;
-    character.root.visible = true;
-    angle = Math.PI;
+  function moveIntroCharacter(route, duration, speed, hideWhenDone) {
+    const points = [
+      character.root.position.clone(),
+      ...route.map(({ x, z }) => new THREE.Vector3(x, 0, z)),
+    ];
+    const lengths = points.slice(1).map((point, index) => point.distanceTo(points[index]));
+    const totalDistance = lengths.reduce((total, length) => total + length, 0);
+    angle = Math.atan2(points[1].x - points[0].x, points[1].z - points[0].z);
     if (reducedMotion) {
-      character.root.position.set(busStopBoardingPoint.x, 0, busStopBoardingPoint.z);
-      character.root.visible = false;
+      character.root.position.copy(points.at(-1));
+      character.root.visible = !hideWhenDone;
       introMotion = null;
       return;
     }
-    introMotion = {
-      from: character.root.position.clone(),
-      to: new THREE.Vector3(busStopBoardingPoint.x, 0, busStopBoardingPoint.z),
-      startedAt: performance.now(),
-      duration: 1450,
-    };
+    introMotion = { points, lengths, totalDistance, startedAt: performance.now(), duration, speed, hideWhenDone };
+  }
+  function setIntroBeat(beat) {
+    if (!introScene) return;
+    world?.setBeat?.(beat, !reducedMotion);
+    if (beat === 'station-entry') {
+      character.root.visible = true;
+      moveIntroCharacter([stationWalkPoint, stationApproachPoint, stationDoorPoint], 5900, 2.4, true);
+    } else if (beat === 'station-exit') {
+      character.root.position.set(stationDoorPoint.x, 0, stationDoorPoint.z);
+      character.root.visible = true;
+      moveIntroCharacter([stationApproachPoint, stationWalkPoint, busStopSpawn], 5900, 2.4, false);
+    } else if (beat === 'boarding') {
+      character.root.visible = true;
+      moveIntroCharacter([busStopBoardingPoint], 1450, 1.2, true);
+    }
   }
 
   function cancelTravel() {
@@ -379,10 +391,20 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     if (introScene && introMotion) {
       const progress = THREE.MathUtils.clamp((now - introMotion.startedAt) / introMotion.duration, 0, 1);
       const eased = progress * progress * (3 - 2 * progress);
-      position.lerpVectors(introMotion.from, introMotion.to, eased);
+      let remaining = eased * introMotion.totalDistance;
+      let segment = 0;
+      while (segment < introMotion.lengths.length - 1 && remaining > introMotion.lengths[segment]) {
+        remaining -= introMotion.lengths[segment];
+        segment += 1;
+      }
+      const from = introMotion.points[segment];
+      const to = introMotion.points[segment + 1];
+      const segmentProgress = introMotion.lengths[segment] > 0 ? remaining / introMotion.lengths[segment] : 1;
+      position.lerpVectors(from, to, THREE.MathUtils.clamp(segmentProgress, 0, 1));
+      angle = Math.atan2(to.x - from.x, to.z - from.z);
       if (progress === 1) {
+        character.root.visible = !introMotion.hideWhenDone;
         introMotion = null;
-        character.root.visible = false;
       }
     }
     let onArrive;
@@ -398,7 +420,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     const delta = Math.atan2(Math.sin(angle - character.root.rotation.y), Math.cos(angle - character.root.rotation.y));
     character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
     const age = (now - castTime) / 1000;
-    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion ? 1.1 : next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0);
+    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0);
     const destination = travel?.path.at(-1);
     marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
     if (marker.visible) marker.position.set(destination.x, .026, destination.z);
@@ -421,7 +443,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
         spark.rotation.set(a + age, age * 3, a);
       }
     }
-    if (introScene) world.animate(now / 1000, !reducedMotion);
+    if (introScene) world.animate(now / 1000, !reducedMotion, character.root);
     else world.animate(reducedMotion ? 0 : now / 1000);
     frameCamera(dt);
     if (currentLevel === 'room') projectHandheld();

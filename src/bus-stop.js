@@ -2,25 +2,32 @@ import * as THREE from 'three';
 
 export const busStopSpawn = { x: -2.1, z: 3.85 };
 export const busStopBoardingPoint = { x: -1.42, z: .87 };
+export const stationWalkPoint = { x: -2.1, z: 2.0 };
+export const stationApproachPoint = { x: -2.1, z: -5.85 };
+export const stationDoorPoint = { x: 4.25, z: -6.2 };
 export const busStopTheme = {
   id: 'bus-stop', sky: '#59627b', sun: '#f6c99e', sunPower: 1.35,
   ambient: '#c5c1d2', groundLight: '#515260', magic: '#f1d59b',
 };
 
 export const busStopCameraShots = {
-  wide: { target: [0, 1.05, -1.8], mobileTarget: [.8, 1.05, -2.8], offset: [7.8, 7.4, 13.2], desktopSpan: 9.4, mobileSpan: 10.4 },
-  shelter: { target: [-3.0, 1.1, 2.3], mobileTarget: [-2.1, 1.1, 6.0], offset: [4.4, 4.1, 7.2], desktopSpan: 5.9, mobileSpan: 8.6 },
+  wide: { target: [0, 1.05, -1.8], mobileTarget: [.8, 1.05, -2.8], offset: [7.8, 7.4, 13.2], desktopSpan: 11.6, mobileSpan: 17.0 },
+  busarrival: { target: [0, 1.05, -1.8], mobileTarget: [-1.9, -2.0, .25], offset: [7.8, 7.4, 13.2], desktopSpan: 11.6, mobileSpan: 12.5 },
+  shelter: { target: [-1.8, -.4, 2.3], mobileTarget: [-2.1, 1.1, 6.0], offset: [4.4, 4.1, 7.2], desktopSpan: 6.5, mobileSpan: 8.6 },
   station: { target: [2.4, 1.5, -5.6], offset: [-5.7, 4.4, 8.6], desktopSpan: 6.1, mobileSpan: 8.9 },
   cars: { target: [1.3, 1.05, -4.2], offset: [6.8, 4.5, 8.0], desktopSpan: 5.8, mobileSpan: 8.7 },
-  bus: { target: [-1.9, 1.15, .3], offset: [-6.0, 4.8, 9.6], desktopSpan: 6.2, mobileSpan: 8.8 },
-  boarding: { target: [-1.5, 1.05, 1.15], offset: [4.6, 3.9, 7.3], desktopSpan: 5.7, mobileSpan: 8.5 },
+  storefront: { target: [4.6, 1.45, -6.3], mobileTarget: [4.6, 1.55, -6.2], offset: [-5.8, 4.8, 9.2], desktopSpan: 7.3, mobileSpan: 9.2 },
+  stationwalk: { target: [.3, 1.1, -2.0], mobileTarget: [1.6, 1.1, -2.8], offset: [-6.3, 5.0, 9.2], desktopSpan: 11.0, mobileSpan: 16.5 },
+  bus: { target: [-1.9, 1.35, .25], mobileTarget: [-1.9, -2.0, .25], offset: [-6.0, 5.3, 10.2], desktopSpan: 6.7, mobileSpan: 12.5 },
+  boarding: { target: [-1.5, 1.05, 1.15], mobileTarget: [-1.5, -2.0, 1.15], offset: [4.6, 3.9, 7.3], desktopSpan: 5.7, mobileSpan: 12.5 },
 };
 
 const BUS_STOP_X = -1.8;
-const BUS_START_X = 12.5;
+const BUS_START_X = 16.5;
 const BUS_ARRIVAL_TIME = 3.1;
+const DOOR_OPEN_TIME = 1.05;
 const DOOR_CLOSE_TIME = 1.15;
-const BUS_DEPARTURE_TIME = 1.6;
+const BUS_DEPARTURE_TIME = 2.2;
 
 export function makeBusStopScene() {
   const root = new THREE.Group();
@@ -57,14 +64,14 @@ export function makeBusStopScene() {
   function makeCar(color, parent = root) {
     const group = new THREE.Group();
     parent.add(group);
-    box(group, 0, .64, 0, 2.15, .62, 1.12, color);
-    box(group, -.08, 1.02, 0, 1.16, .42, .92, '#b4d0d1');
-    box(group, -.08, 1.02, .47, .78, .31, .035, '#617e8a', { castShadow: false });
-    box(group, -.08, 1.02, -.47, .78, .31, .035, '#617e8a', { castShadow: false });
-    box(group, -.97, .71, .575, .16, .16, .03, '#f4d99c', { castShadow: false });
-    box(group, .98, .71, .575, .16, .16, .03, '#d27b6d', { castShadow: false });
+    box(group, 0, .6, 0, 4.2, .64, 1.72, color);
+    box(group, -.12, 1.06, 0, 2.28, .56, 1.42, '#b4d0d1');
+    box(group, -.12, 1.08, .73, 1.68, .38, .035, '#617e8a', { castShadow: false });
+    box(group, -.12, 1.08, -.73, 1.68, .38, .035, '#617e8a', { castShadow: false });
+    box(group, -1.93, .65, .88, .18, .16, .035, '#f4d99c', { castShadow: false });
+    box(group, 1.93, .65, .88, .18, .16, .035, '#d27b6d', { castShadow: false });
     const wheels = [];
-    for (const x of [-.68, .68]) for (const z of [-.53, .53]) wheels.push(wheel(group, x, z, .23));
+    for (const x of [-1.28, 1.28]) for (const z of [-.81, .81]) wheels.push(wheel(group, x, z, .32));
     return { group, wheels };
   }
 
@@ -95,6 +102,9 @@ export function makeBusStopScene() {
   for (const x of [-8.2, -5.4, -2.6, .2, 3.0, 5.8, 8.6]) {
     box(root, x, .06, -.15, 1.2, .035, .14, '#e7dbb7', { castShadow: false });
   }
+  for (const x of [-.2, .4, 1.0, 1.6, 2.2]) {
+    box(root, x, .065, -.15, .3, .04, 4.25, '#ded9ca', { castShadow: false });
+  }
   box(root, 0, .04, 3.7, 20, .08, 2.05, '#baaa97');
   box(root, 0, .035, -6.4, 20, .07, 5.5, '#a99c8e');
   box(root, -4.1, .075, 2.58, 3.4, .15, 1.45, '#d8cab5');
@@ -114,63 +124,89 @@ export function makeBusStopScene() {
   box(root, -2.2, 2.72, 2.68, .11, .42, .035, '#50836e', { castShadow: false });
   box(root, -2.2, 2.72, 2.68, .42, .11, .035, '#50836e', { castShadow: false });
 
-  // Station canopy, shop, pumps, attendant and cars.
-  box(root, 1.4, 3.0, -5.5, 6.8, .24, 3.45, '#d7a968');
-  box(root, 1.4, 2.84, -5.5, 6.5, .08, 3.2, '#e9d4a9');
-  for (const x of [-1.5, 4.3]) for (const z of [-6.65, -4.35]) {
+  // A standard car is about twice Amelie's height; the canopy spans both pumps and parked cars.
+  box(root, 1.8, 3.0, -4.95, 10.0, .24, 3.45, '#d7a968');
+  box(root, 1.8, 2.84, -4.95, 9.7, .08, 3.2, '#e9d4a9');
+  for (const x of [-3.0, 6.6]) for (const z of [-6.1, -3.8]) {
     box(root, x, 1.43, z, .18, 2.82, .18, '#77716c');
   }
-  box(root, 5.65, 1.32, -8.15, 4.3, 2.64, 2.95, '#d8c7ae');
-  box(root, 5.65, 2.72, -8.15, 4.45, .2, 3.08, '#826970');
-  box(root, 5.65, 1.5, -6.62, 3.4, 1.04, .045, '#5f7b88', { castShadow: false });
-  box(root, 4.75, 1.48, -6.58, .12, 1.0, .06, '#e6d6bc', { castShadow: false });
-  box(root, 6.55, 1.48, -6.58, .12, 1.0, .06, '#e6d6bc', { castShadow: false });
-  box(root, 5.65, 2.95, -6.58, 2.65, .52, .12, '#cf855b');
-  box(root, 5.65, 2.95, -6.50, 2.1, .16, .035, '#f6e5bf', { castShadow: false });
+
+  // Store shell with a clear entrance opening on the road-facing side.
+  box(root, 5.65, .12, -8.15, 4.1, .24, 2.75, '#a99a88');
+  box(root, 5.65, 1.37, -9.55, 4.3, 2.5, .15, '#d8c7ae');
+  for (const x of [3.57, 7.73]) box(root, x, 1.37, -8.15, .15, 2.5, 2.85, '#d8c7ae');
+  box(root, 5.65, 2.66, -8.15, 4.3, .18, 2.95, '#826970');
+  box(root, 3.57, 1.32, -6.675, .14, 2.64, .15, '#d8c7ae');
+  box(root, 6.32, 1.32, -6.675, 2.95, 2.64, .15, '#d8c7ae');
+  box(root, 4.25, 2.42, -6.675, 1.2, .44, .15, '#d8c7ae');
+  box(root, 4.25, 1.1, -6.85, 1.05, 2.2, .04, '#354149', { castShadow: false });
+  box(root, 4.25, .09, -6.55, 1.2, .18, .4, '#bdb5a4');
+  for (const x of [3.65, 4.85]) box(root, x, 1.12, -6.57, .08, 2.24, .12, '#e6d6bc');
+  box(root, 4.25, 2.24, -6.57, 1.28, .08, .12, '#e6d6bc');
+  box(root, 6.25, 1.48, -6.56, 2.45, 1.12, .045, '#5f7b88', { castShadow: false });
+  for (const x of [5.03, 7.47]) box(root, x, 1.48, -6.52, .12, 1.12, .06, '#e6d6bc', { castShadow: false });
+  box(root, 6.25, 2.95, -6.58, 2.8, .52, .12, '#cf855b');
+  box(root, 6.25, 2.95, -6.50, 2.1, .16, .035, '#f6e5bf', { castShadow: false });
+  box(root, 6.15, .88, -7.45, 2.3, .88, .28, '#8c7154');
+  for (const x of [5.35, 5.95, 6.55, 7.15]) box(root, x, 1.35, -7.39, .3, .38, .24, '#b77d5e', { castShadow: false });
+
   for (const x of [-.65, 1.35, 3.35]) {
     box(root, x, .78, -5.5, .7, 1.38, .62, '#d6d0c4');
     box(root, x, 1.44, -5.5, .64, .16, .56, '#71949a');
     box(root, x, .74, -5.5, .35, .35, .66, '#b8ae9d');
     box(root, x + .4, 1.12, -5.5, .035, .45, .04, '#444951');
   }
-  const attendant = makePerson(.12, 0, -4.55, '#73918c', '#4d5964');
+  const attendant = makePerson(-3.0, 0, -4.55, '#73918c', '#4d5964');
   attendant.armPivot.rotation.z = -.42;
   const stationCar = makeCar('#c87864');
-  stationCar.group.position.set(1.6, 0, -4.6);
+  stationCar.group.position.set(.6, 0, -3.7);
   const secondCar = makeCar('#d2b56f');
-  secondCar.group.position.set(5.0, 0, -4.8);
-  secondCar.group.scale.setScalar(.88);
+  secondCar.group.position.set(4.7, 0, -3.7);
+  secondCar.group.scale.setScalar(.85);
 
   // A slow car passes the pumps and keeps the station alive during the waiting shots.
   const passingCar = makeCar('#7d99a1');
   const passingWheels = passingCar.wheels;
 
-  // Bus starts beyond the right edge, then pulls into the stop on the near lane.
+  // A bus is roughly five times a passenger's height, with a full-height doorway.
   const bus = new THREE.Group();
   root.add(bus);
-  box(bus, 0, 1.42, 0, 5.9, 1.84, 2.18, '#638d8e');
-  box(bus, 0, .73, 0, 5.88, .52, 2.2, '#d8d7c6');
-  box(bus, 0, 2.36, 0, 5.72, .12, 2.03, '#567a7c');
-  for (const x of [-2.35, -1.2, .1, 1.45, 2.45]) {
-    if (Math.abs(x - .1) < .5) continue;
-    box(bus, x, 1.77, 1.104, .88, .78, .045, '#b8d2d1', { castShadow: false });
-    box(bus, x, 1.77, -1.104, .88, .78, .045, '#b8d2d1', { castShadow: false });
+  box(bus, 0, 1.52, 0, 10.2, 2.45, 2.55, '#638d8e');
+  box(bus, 0, .72, 0, 10.16, .55, 2.58, '#d8d7c6');
+  box(bus, 0, 2.76, 0, 10.0, .14, 2.42, '#567a7c');
+  for (const x of [-4.2, -2.7, 2.7, 4.2]) {
+    box(bus, x, 1.93, 1.291, 1.08, .94, .045, '#b8d2d1', { castShadow: false });
+    box(bus, x, 1.93, -1.291, 1.08, .94, .045, '#b8d2d1', { castShadow: false });
   }
-  box(bus, -2.98, 1.78, 0, .045, .82, 1.58, '#a9c8ca', { castShadow: false });
-  box(bus, -2.99, .9, .58, .08, .17, .3, '#f7e2a8', { castShadow: false });
-  box(bus, -2.99, .9, -.58, .08, .17, .3, '#f7e2a8', { castShadow: false });
-  for (const x of [-2.05, 2.05]) for (const z of [-1.06, 1.06]) {
+  box(bus, -5.105, 1.95, 0, .05, 1.16, 2.0, '#a9c8ca', { castShadow: false });
+  box(bus, -5.11, .88, .9, .06, .18, .34, '#f7e2a8', { castShadow: false });
+  box(bus, -5.11, .88, -.9, .06, .18, .34, '#f7e2a8', { castShadow: false });
+  for (const x of [-3.35, 3.35]) for (const z of [-1.2, 1.2]) {
     const tire = new THREE.Mesh(wheelGeometry, material('#293039'));
-    tire.position.set(x, .42, z);
+    tire.scale.setScalar(.42 / .28);
+    tire.position.set(x, .43, z);
     bus.add(tire);
   }
-  const leftDoor = box(bus, -.12, 1.34, 1.115, .34, 1.32, .045, '#d8e4dc', { castShadow: false });
-  const rightDoor = box(bus, .24, 1.34, 1.115, .34, 1.32, .045, '#d8e4dc', { castShadow: false });
-  const leftDoorWindow = box(bus, -.12, 1.39, 1.143, .23, .62, .012, '#78969a', { castShadow: false });
-  const rightDoorWindow = box(bus, .24, 1.39, 1.143, .23, .62, .012, '#78969a', { castShadow: false });
+  box(bus, 0, 1.49, 1.292, 1.9, 2.14, .035, '#29363d', { castShadow: false });
+  box(bus, 0, .38, 1.34, 1.9, .16, .18, '#aeb8b1', { castShadow: false });
+  for (const x of [-.98, .98]) box(bus, x, 1.49, 1.35, .1, 2.2, .08, '#e1e4d9', { castShadow: false });
+  box(bus, 0, 2.59, 1.35, 2.05, .1, .08, '#e1e4d9', { castShadow: false });
+  const leftDoor = box(bus, -.43, 1.49, 1.35, .86, 1.94, .07, '#dce5df', { castShadow: false });
+  const rightDoor = box(bus, .43, 1.49, 1.35, .86, 1.94, .07, '#dce5df', { castShadow: false });
+  const leftDoorWindow = box(bus, -.43, 1.68, 1.392, .58, .86, .025, '#62868d', { castShadow: false });
+  const rightDoorWindow = box(bus, .43, 1.68, 1.392, .58, .86, .025, '#62868d', { castShadow: false });
   const busWheels = [...bus.children].filter((child) => child.geometry === wheelGeometry);
   bus.position.x = BUS_START_X;
   bus.visible = false;
+
+  const chocolate = new THREE.Group();
+  root.add(chocolate);
+  box(chocolate, 0, 0, 0, .4, .17, .2, '#6d3c32', { castShadow: false });
+  box(chocolate, 0, .01, .111, .4, .075, .035, '#d3a04b', { castShadow: false });
+  chocolate.visible = false;
+  const chocolateOffset = new THREE.Vector3(.38, 1.03, .28);
+  const chocolatePosition = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
 
   const stationLight = new THREE.PointLight('#ffe0a5', 2.3, 8, 2);
   stationLight.position.set(1.5, 2.5, -5.2);
@@ -182,16 +218,27 @@ export function makeBusStopScene() {
   let lastTime = beatStarted;
   let doorOpen = 0;
   let busX = BUS_START_X;
+  let carriesChocolate = false;
 
   function setBeat(nextBeat, motion = true) {
     beat = nextBeat;
     beatStarted = lastTime;
-    if (nextBeat === 'bus-arriving') {
+    if (nextBeat === 'station-entry') {
+      carriesChocolate = false;
+    } else if (nextBeat === 'chocolate' || nextBeat === 'station-exit') {
+      carriesChocolate = true;
+    } else if (nextBeat === 'bus-arriving') {
       bus.visible = true;
       busX = motion ? BUS_START_X : BUS_STOP_X;
       doorOpen = 0;
       if (!motion) beat = 'bus-stopped';
-    } else if (nextBeat === 'doors-open' || nextBeat === 'boarding') {
+    } else if (nextBeat === 'doors-open') {
+      bus.visible = true;
+      busX = BUS_STOP_X;
+      doorOpen = motion ? 0 : 1;
+      if (motion) beat = 'doors-opening';
+      else beat = 'bus-stopped';
+    } else if (nextBeat === 'boarding') {
       bus.visible = true;
       busX = BUS_STOP_X;
       doorOpen = 1;
@@ -208,8 +255,17 @@ export function makeBusStopScene() {
     }
   }
 
-  function animate(time, motion = true) {
+  function animate(time, motion = true, characterRoot = null) {
     lastTime = time;
+    if (carriesChocolate && characterRoot?.visible) {
+      chocolatePosition.copy(chocolateOffset).multiplyScalar(characterRoot.scale.x)
+        .applyAxisAngle(worldUp, characterRoot.rotation.y)
+        .add(characterRoot.position);
+      chocolate.position.copy(chocolatePosition);
+      chocolate.rotation.y = characterRoot.rotation.y;
+      chocolate.visible = true;
+    } else chocolate.visible = false;
+
     if (motion) {
       passingCar.group.position.set(10 - ((time * 1.9) % 20), 0, -1.56);
       for (const tire of passingWheels) tire.rotation.z = time * 3.8;
@@ -224,6 +280,9 @@ export function makeBusStopScene() {
       const eased = raw * raw * (3 - 2 * raw);
       busX = THREE.MathUtils.lerp(BUS_START_X, BUS_STOP_X, eased);
       if (raw === 1) beat = 'bus-stopped';
+    } else if (beat === 'doors-opening') {
+      doorOpen = motion ? THREE.MathUtils.clamp((time - beatStarted) / DOOR_OPEN_TIME, 0, 1) : 1;
+      if (doorOpen === 1) beat = 'bus-stopped';
     } else if (beat === 'doors-closing') {
       const raw = motion ? THREE.MathUtils.clamp((time - beatStarted) / DOOR_CLOSE_TIME, 0, 1) : 1;
       doorOpen = 1 - raw;
@@ -242,8 +301,8 @@ export function makeBusStopScene() {
     }
 
     bus.position.x = busX;
-    leftDoor.position.x = leftDoorWindow.position.x = -.12 - doorOpen * .34;
-    rightDoor.position.x = rightDoorWindow.position.x = .24 + doorOpen * .34;
+    leftDoor.position.x = leftDoorWindow.position.x = -.43 - doorOpen;
+    rightDoor.position.x = rightDoorWindow.position.x = .43 + doorOpen;
     if (motion && (beat === 'bus-arriving' || beat === 'departing')) {
       for (const tire of busWheels) tire.rotation.z = time * 1.6;
     }
