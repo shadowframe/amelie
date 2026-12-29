@@ -201,6 +201,8 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       character.root.scale.setScalar(.76);
       character.root.position.set(introSpawn.x, 1.2, introSpawn.z);
       character.root.rotation.z = Math.PI / 2;
+    } else {
+      character.root.scale.setScalar(1);
     }
     scene.add(world.root, loot.root);
     sun.position.set(indoor ? 5 : -6.5, 13, indoor ? 8 : 5);
@@ -232,7 +234,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     start = busStopSpawn;
     playBounds = introBounds;
     character.root.visible = true;
-    character.root.scale.setScalar(1.13);
+      character.root.scale.setScalar(.82);
     character.root.position.set(busStopSpawn.x, 0, busStopSpawn.z);
     character.root.rotation.set(0, Math.PI, 0);
     angle = Math.PI;
