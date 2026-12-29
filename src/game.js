@@ -3,6 +3,9 @@ import { makeCharacter } from './character.js';
 import { makeLoot } from './loot.js';
 import { makeWorld } from './world.js';
 import { clampPoint, move } from './movement.js';
+import { makeNavigation } from './navigation.js';
+import { makeRoom } from './room.js';
+import { aquariumPoint, furniture, roomBounds, roomSpawn, roomTheme } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
 
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
@@ -24,7 +27,9 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   const offset = new THREE.Vector3(5.5, 8.4, 12.1);
   const right = new THREE.Vector3(offset.z, 0, -offset.x).normalize();
   const forward = new THREE.Vector3(-offset.x, 0, -offset.z).normalize();
+  const indoorNavigation = makeNavigation(roomBounds, Object.values(furniture));
   const target = new THREE.Vector3();
+  const runePoint = { ...rune, reach: runeReach };
   const sun = new THREE.DirectionalLight();
   sun.position.set(-6.5, 13, 5);
   sun.castShadow = true;
@@ -64,7 +69,9 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   burst.visible = false;
   let castTime = -Infinity;
   let castOriginX = 0, castOriginZ = 0;
-  let world, loot, character, travel = null, activePointer = null;
+  let world, loot, character, travel = null, activePointer = null, pointerSince = 0;
+  let indoor = false;
+  let playBounds = bounds, start = spawn, actionPoint = runePoint;
   let width = 0, height = 0, aspect = 1.6;
   let isNear = false;
   let angle = .34;
@@ -76,7 +83,8 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     height = viewport.clientHeight;
     if (!width || !height) return;
     aspect = width / height;
-    const span = aspect < 1.15 ? 11.3 : 10.65;
+    const narrow = aspect < 1.15;
+    const span = indoor ? (narrow ? 13.2 : 11.6) : (narrow ? 11.3 : 10.65);
     camera.left = -span * aspect / 2;
     camera.right = -camera.left;
     camera.top = span / 2;
@@ -89,74 +97,107 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
 
   function frameCamera(dt) {
     const pos = character.root.position;
-    const lateral = aspect < 1.15 ? .74 : .40;
-    const x = pos.x * lateral, z = (pos.z - spawn.z) * .43 - .45;
-    target.set(dt ? THREE.MathUtils.damp(target.x, x, 4.3, dt) : x, .36, dt ? THREE.MathUtils.damp(target.z, z, 4.3, dt) : z);
+    const lateral = aspect < 1.15 ? .74 : indoor ? .18 : .40;
+    const x = pos.x * lateral;
+    const z = (pos.z - start.z) * (indoor && aspect >= 1.15 ? .19 : .43) - .45;
+    target.set(dt ? THREE.MathUtils.damp(target.x, x, 4.3, dt) : x, indoor ? .97 : .36, dt ? THREE.MathUtils.damp(target.z, z, 4.3, dt) : z);
     camera.position.copy(offset).add(target);
     camera.lookAt(target);
     camera.updateMatrixWorld();
   }
-  function select(theme, equipped, drops) {
+  function setOutfit(outfit, equipped, keepPosition = true) {
+    const next = makeCharacter(outfit);
+    next.root.scale.setScalar(1.13);
+    next.equip(equipped);
+    if (keepPosition && character) {
+      next.root.position.copy(character.root.position);
+      next.root.rotation.y = character.root.rotation.y;
+    } else {
+      next.root.position.set(start.x, 0, start.z);
+      next.root.rotation.y = angle = Math.atan2(offset.x, offset.z) - .07;
+    }
+    if (character) {
+      character.root.removeFromParent();
+      character.dispose();
+    }
+    character = next;
+    scene.add(character.root);
+  }
+  function select(variant, equipped, drops, level) {
     if (world) {
       world.root.removeFromParent();
       world.dispose();
       loot.root.removeFromParent();
       loot.dispose();
-      character.root.removeFromParent();
-      character.dispose();
     }
-    world = makeWorld(theme);
+    indoor = level === 'room';
+    playBounds = indoor ? roomBounds : bounds;
+    start = indoor ? roomSpawn : spawn;
+    actionPoint = indoor ? aquariumPoint : runePoint;
+    offset.set(indoor ? 7.6 : 5.5, indoor ? 9.0 : 8.4, indoor ? 14 : 12.1);
+    right.set(offset.z, 0, -offset.x).normalize();
+    forward.set(-offset.x, 0, -offset.z).normalize();
+    const theme = indoor ? roomTheme : variant;
+    world = indoor ? makeRoom() : makeWorld(variant);
     loot = makeLoot(lootLayer, drops, (drop) => {
       stop();
       viewport.focus({ preventScroll: true });
-      travel = { x: drop.x, z: drop.z, heldSince: null };
+      beginTravel(drop, null);
     });
-    character = makeCharacter(theme.outfit);
-    character.root.scale.setScalar(1.13);
-    character.equip(equipped);
-    character.root.position.set(spawn.x, 0, spawn.z);
-    character.root.rotation.y = Math.atan2(offset.x, offset.z) - .07;
-    angle = character.root.rotation.y;
-    scene.add(world.root, loot.root, character.root);
+    setOutfit(variant.outfit, equipped, false);
+    scene.add(world.root, loot.root);
+    sun.position.set(indoor ? 5 : -6.5, 13, indoor ? 8 : 5);
+    sun.target.position.z = indoor ? -.4 : -3.2;
     sun.color.set(theme.sun);
     sun.intensity = theme.sunPower;
     hemi.color.set(theme.ambient);
-    hemi.groundColor.set(theme.id === 'star' ? '#3d4266' : '#56624a');
-    hemi.intensity = theme.id === 'star' ? 1.62 : 1.88;
+    hemi.groundColor.set(theme.groundLight ?? (theme.id === 'star' ? '#3d4266' : '#56624a'));
+    hemi.intensity = indoor ? 1.74 : theme.id === 'star' ? 1.62 : 1.88;
     scene.background = new THREE.Color(theme.sky);
-    scene.fog = new THREE.Fog(theme.fog, 15, theme.id === 'mist' ? 31 : 39);
+    scene.fog = indoor ? null : new THREE.Fog(theme.fog, 15, theme.id === 'mist' ? 31 : 39);
     flash.color.set(theme.magic);
     fxMaterial.color.set(theme.magic);
-    markerMaterial.color.set(theme.magic);
+    markerMaterial.color.set(indoor ? '#ffdf9a' : theme.magic);
     stop();
     isNear = false;
     castTime = -Infinity;
+    resize();
     frameCamera(0);
   }
-  function stop() {
-    keys.clear();
+  function cancelTravel() {
     travel = null;
     if (activePointer !== null && viewport.hasPointerCapture(activePointer)) viewport.releasePointerCapture(activePointer);
     activePointer = null;
   }
-  function pointAt(event, heldSince) {
+  function stop() {
+    keys.clear();
+    cancelTravel();
+  }
+  function beginTravel(destination, heldSince) {
+    const path = indoor
+      ? indoorNavigation.route(character.root.position, destination)
+      : [clampPoint(destination.x, destination.z, playBounds)];
+    travel = path.length ? { ...path[0], path, index: 0, heldSince } : null;
+  }
+  function pointAt(event) {
     const rect = viewport.getBoundingClientRect();
     mouse.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     pointerRay.setFromCamera(mouse, camera);
     if (!pointerRay.ray.intersectPlane(floor, hit)) return;
-    travel = { ...clampPoint(hit.x, hit.z, bounds), heldSince };
+    beginTravel(hit, pointerSince);
   }
   viewport.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !event.isPrimary || activePointer !== null) return;
+    if (!character || event.button !== 0 || !event.isPrimary || activePointer !== null) return;
     event.preventDefault();
     viewport.focus({ preventScroll: true });
     keys.clear();
     activePointer = event.pointerId;
+    pointerSince = performance.now();
     viewport.setPointerCapture(activePointer);
-    pointAt(event, performance.now());
+    pointAt(event);
   });
   viewport.addEventListener('pointermove', (event) => {
-    if (event.pointerId === activePointer && travel) pointAt(event, travel.heldSince);
+    if (event.pointerId === activePointer) pointAt(event);
   });
   function release(event) {
     if (event.pointerId !== activePointer) return;
@@ -172,7 +213,10 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   document.addEventListener('keydown', (event) => {
     if (!movementKeys.has(event.code) || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
-    if (!event.code.startsWith('Shift') && document.activeElement !== viewport) viewport.focus({ preventScroll: true });
+    if (!event.code.startsWith('Shift')) {
+      if (travel || activePointer !== null) cancelTravel();
+      if (document.activeElement !== viewport) viewport.focus({ preventScroll: true });
+    }
     keys.add(event.code);
   });
   document.addEventListener('keyup', (event) => keys.delete(event.code));
@@ -191,18 +235,29 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     const dt = Math.min(Math.max(0, (now - previous) / 1000), .05);
     previous = now;
     const position = character.root.position;
-    const next = move(position, keys, travel, now, dt, right, forward, bounds);
+    const next = move(position, keys, travel, now, dt, right, forward, playBounds);
+    if (indoor && !travel && next.speed) {
+      indoorNavigation.slide(position, next, next);
+      next.speed = Math.hypot(next.x - position.x, next.z - position.z) / dt;
+    }
     position.x = next.x;
     position.z = next.z;
-    if (next.clearTravel) travel = null;
+    if (travel && position.x === travel.x && position.z === travel.z && travel.index + 1 < travel.path.length) {
+      const waypoint = travel.path[++travel.index];
+      travel.x = waypoint.x;
+      travel.z = waypoint.z;
+    } else if (next.clearTravel) {
+      travel = null;
+    }
     if (next.facing !== null) angle = next.facing;
     const delta = Math.atan2(Math.sin(angle - character.root.rotation.y), Math.cos(angle - character.root.rotation.y));
     character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
     const age = (now - castTime) / 1000;
     character.animate(dt, reducedMotion ? 0 : now / 1000, next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0);
-    marker.visible = Boolean(travel && Math.hypot(travel.x - position.x, travel.z - position.z) > .27);
-    if (marker.visible) marker.position.set(travel.x, .026, travel.z);
-    const near = Math.hypot(rune.x - position.x, rune.z - position.z) < runeReach;
+    const destination = travel?.path.at(-1);
+    marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
+    if (marker.visible) marker.position.set(destination.x, .026, destination.z);
+    const near = (actionPoint.x - position.x) ** 2 + (actionPoint.z - position.z) ** 2 < actionPoint.reach ** 2;
     if (near !== isNear) { isNear = near; onProximity(near); }
     const found = loot.collect(position, now);
     if (found) onPickup(found);
@@ -221,5 +276,5 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     loot.animate(now, !reducedMotion, camera, width, height);
     renderer.render(scene, camera);
   });
-  return { select, stop, cast, equip: (equipped) => character.equip(equipped) };
+  return { select, stop, cast, setOutfit, inspectAquarium: () => { if (indoor) world.inspect(); }, equip: (equipped) => character.equip(equipped) };
 }

@@ -40,6 +40,14 @@ test('tap walks to the destination and clears it without overshoot', () => {
   assert.ok(position.clearTravel);
 });
 
+test('a short final segment reaches the precise waypoint, even during a held touch', () => {
+  const travel = { x: spawn.x + .028, z: spawn.z - .014, heldSince: 0 };
+  const reached = run({ travel, now: HOLD_MS });
+  assert.equal(reached.x, travel.x);
+  assert.equal(reached.z, travel.z);
+  assert.equal(reached.clearTravel, false);
+});
+
 test('a held touch starts running at the threshold and release resumes walking', () => {
   const travel = { x: .1, z: -2, heldSince: 100 };
   close(run({ travel, now: 99 + HOLD_MS }).speed, 2.6);

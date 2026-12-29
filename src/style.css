@@ -22,15 +22,20 @@ button:focus-visible,a:focus-visible,.viewport:focus-visible{outline:2px solid #
 .inventory-button:hover,.close-button:hover{background:#e8f0e2}
 .inventory-button [data-icon]{width:16px;height:16px;color:#427158}
 .inventory-count{display:inline-grid;place-items:center;min-width:22px;min-height:20px;padding:2px 6px;border-radius:20px;background:#e8f0e2;color:#306346;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.intro{position:relative;display:flex;justify-content:space-between;align-items:center;padding:24px 0 22px;min-height:175px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:24px 0 22px;min-height:175px}
 .eyebrow,.panel-kicker{display:flex;align-items:center;gap:8px;margin:0;color:#3c6b51;font-size:10px;font-weight:700;letter-spacing:.16em}
 .eyebrow>span{display:inline-block;width:23px;height:1px;background:#6c9a75}
 h1,h2,p{margin:0}
 h1{font:700 clamp(46px,5.8vw,73px)/1.04 var(--serif);letter-spacing:-.062em;margin:4px 0 10px;color:#193a2b}
 h1 em{font-weight:600;color:#3d7556;letter-spacing:-.073em}
 .intro-description{font-size:14px;color:#4e6152;line-height:1.55;max-width:570px}
-.intro-decoration{width:175px;height:111px;margin-right:28px;fill:none;stroke:#769977;stroke-width:1.15;opacity:.72;flex:none;transform:rotate(-5deg)}
-.ornament-sparks{stroke:#ad864b;stroke-linecap:round}
+.level-picker{flex:none;padding-bottom:2px}
+.level-picker .panel-kicker{margin-bottom:7px}
+.level-options{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #dfe7d9;border-radius:11px;background:#fcfdf6}
+.level-option{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#4b6552;font-size:12px;font-weight:700;white-space:nowrap}
+.level-option:hover{background:#edf3e6}
+.level-option[aria-pressed=true]{border-color:#b9d1b9;background:#e6f0e2;color:#234d36}
+.level-option [data-icon]{width:15px;height:15px;color:#427158}
 .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:19px;align-items:start}
 .game-card{min-width:0;border:1px solid #dde4d6;background:#fbfcf6;border-radius:19px;overflow:hidden;box-shadow:0 9px 30px #2137200d}
 .stage{height:clamp(430px,min(39vw,calc(100svh - 306px)),560px);position:relative;isolation:isolate;background:#466947;overflow:hidden}
@@ -117,6 +122,6 @@ dialog::backdrop{background:#122b23a8;backdrop-filter:blur(3px)}
 .equip-button{min-height:28px;padding:4px 8px;border:1px solid #bfd2bd;border-radius:6px;background:#fcfdf8;color:#315b41;font-size:11px;font-weight:700}
 .equip-button:hover{background:#e2efde}
 @media(max-width:1050px){.topbar-inner,.shell{width:calc(100% - 64px)}.game-layout{grid-template-columns:minmax(0,1fr) 275px;gap:14px}.panel{padding:15px}.stage{height:clamp(435px,47vw,510px)}}
-@media(max-width:740px){.topbar{height:61px}.topbar-inner,.shell{width:calc(100% - 34px)}.chapter-edition{display:none}.intro{min-height:0;padding:25px 0 21px}.intro-decoration{width:100px;height:83px;margin-right:0;position:absolute;right:0;top:20px;opacity:.34;pointer-events:none}.intro-copy{z-index:1}.intro-description{max-width:480px;font-size:13px}.game-layout{grid-template-columns:1fr}.stage{height:clamp(340px,69vw,455px)}.sidebar{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.stage-top,.stage-bottom{left:10px;right:10px}.stage-top{top:10px}.stage-bottom{bottom:12px}}
+@media(max-width:740px){.topbar{height:61px}.topbar-inner,.shell{width:calc(100% - 34px)}.chapter-edition{display:none}.intro{flex-direction:column;align-items:start;gap:12px;min-height:0;padding:22px 0 16px}.level-picker .panel-kicker{margin-bottom:4px}.intro-description{max-width:480px;font-size:13px}.game-layout{grid-template-columns:1fr}.stage{height:clamp(340px,69vw,455px)}.sidebar{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.stage-top,.stage-bottom{left:10px;right:10px}.stage-top{top:10px}.stage-bottom{bottom:12px}}
 @media(max-width:490px){.sidebar{grid-template-columns:1fr}.intro-description{max-width:340px}.stage-caption{padding-inline:10px;gap:6px}.stage-caption>span{gap:5px}.wide-only{display:none}.footer{letter-spacing:.07em;font-size:8px}.loot-label{min-height:33px;padding-inline:6px}.bag-items{grid-template-columns:1fr}dialog{padding:14px}.equip-button{min-height:34px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}

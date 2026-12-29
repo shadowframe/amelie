@@ -1,18 +1,21 @@
 # Amelie · Der erste Funke
 
-Ein spielbares Three.js-Voxel-RPG mit drei Looks und drei dazugehörigen Welten: Wiesenlicht (Sonnenlichtung), Nebelpfad (Flüsterhain) und Sternenwacht (Mondterrassen).
+Ein spielbares Three.js-Voxel-RPG mit drei Looks und zwei Schauplätzen: dem Funkenwald mit seinen drei Stimmungen und Amelies Wohnzimmer.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test` prüft Bewegung und Inventar, `npm run build` erstellt die statische Version in `dist/`.
+Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test` prüft Bewegung, Wege um Möbel und Inventar; `npm run build` erstellt die statische Version in `dist/`.
 
+- **Schauplatz:** Oben zwischen Funkenwald und Wohnzimmer wechseln. Im Zimmer führen Klicks und Berührungen Amelie um Möbel herum.
 - **WASD:** Gehen und in die jeweilige Bewegungsrichtung drehen. **Shift + WASD:** Rennen.
 - **Touch oder Maus:** Tippen oder klicken, um zum Zielfeld zu gehen. Gedrückt halten, um nach kurzer Zeit zu rennen. Beim Loslassen geht Amelie zum gewählten Ziel weiter.
 - **Fundstücke:** Schwebende Gegenstände mit Leuchtring, Funken und Namensschild lassen sich einsammeln. Geh zu ihnen oder tippe das Namensschild an. Amelie hebt sie in der Nähe automatisch auf.
 - **Inventar (I):** Gefundene Stiefel, Umhänge, Broschen und der Haselstab lassen sich an- und ablegen. Pro Platz passt ein Gegenstand; beim Wechsel bleibt der alte im Rucksack.
-- **Quest:** Zum leuchtenden Stein gehen und ihn mit **E** oder der Aktionstaste im Spielfeld untersuchen. Danach den Haselstab im Inventar anlegen und mit der **Leertaste** oder der Aktionstaste zaubern.
+- **Interagieren:** Mit **E** oder der Aktionstaste den Runenstein im Wald untersuchen oder im Wohnzimmer die Fische beobachten. Der Runenstein gibt Amelie den Haselstab. Mit angelegtem Stab zaubert sie per **Leertaste**.
 
-Fundstücke, angelegte Ausrüstung, Look und Magie bleiben im Browser gespeichert. Beim Wechsel der Welt startet Amelie wieder am Startpunkt.
+Fundstücke, Ausrüstung, Look, Schauplatz und Magie bleiben im Browser gespeichert. Beim Wechsel des Schauplatzes startet Amelie wieder am Startpunkt. Im Wohnzimmer bleibt sie beim Wechsel des Looks an ihrem Platz.
+
+Das Wohnzimmer ist mit Voxel-Modellen nach privaten Vorlagen gestaltet. Die Originalfotos aus `temp/` sind nicht Teil des Projekts oder des Builds.

@@ -19,8 +19,14 @@
     </header>
     <main class="shell">
       <section class="intro" aria-labelledby="page-title">
-        <div class="intro-copy"><p class="eyebrow"><span></span> EIN KLEINES VOXEL-ABENTEUER</p><h1 id="page-title">Der erste <em>Funke.</em></h1><p class="intro-description">Begleite Amelie in den Funkenwald. Zwischen Wurzeln und Wildblumen wartet etwas, das sie sich nie hätte träumen lassen.</p></div>
-        <svg class="intro-decoration" viewBox="0 0 190 117" aria-hidden="true"><path d="M61 94C89 53 131 25 176 20M88 64c2-24 13-38 28-45-2 17-11 34-28 45Zm17-14c25-7 38-3 49 6-16 7-34 6-49-6Zm21-12c6-17 16-28 29-34-4 14-13 25-29 34ZM74 77c14-5 27-4 37 4-14 6-27 4-37-4Z"/><path class="ornament-sparks" d="M43 14v20m-10-10h20M16 65v12m-6-6h12m140 11v16m-8-8h16"/><circle cx="58" cy="53" r="2"/><circle cx="136" cy="76" r="2"/></svg>
+        <div class="intro-copy"><p class="eyebrow"><span></span> EIN KLEINES VOXEL-ABENTEUER</p><h1 id="page-title">Der erste <em>Funke.</em></h1><p class="intro-description" id="level-description">Begleite Amelie in den Funkenwald. Zwischen Wurzeln und Wildblumen wartet etwas, das sie sich nie hätte träumen lassen.</p></div>
+        <div class="level-picker">
+          <p class="panel-kicker"><span data-icon="pin"></span> SCHAUPLATZ</p>
+          <div class="level-options" role="group" aria-label="Schauplatz auswählen">
+            <button type="button" class="level-option" data-level="forest" aria-pressed="true"><span data-icon="tree"></span> Funkenwald</button>
+            <button type="button" class="level-option" data-level="room" aria-pressed="false"><span data-icon="house"></span> Wohnzimmer</button>
+          </div>
+        </div>
       </section>
       <div class="game-layout">
         <section class="game-card" aria-label="Spielfeld">
@@ -37,11 +43,11 @@
             </div>
             <p class="render-error" id="render-error" hidden>Die 3D-Welt benötigt einen Browser mit aktiviertem WebGL 2.</p>
           </div>
-          <div class="stage-caption"><span><i></i> <strong>FUNKENWALD</strong><span class="caption-divider"></span><span id="caption-name">Sonnenlichtung</span></span><span class="caption-tip"><span data-icon="spark"></span><span id="loot-count">0 / 2 Funde</span></span></div>
+          <div class="stage-caption"><span><i></i> <strong id="level-name">FUNKENWALD</strong><span class="caption-divider"></span><span id="caption-name">Sonnenlichtung</span></span><span class="caption-tip"><span data-icon="spark"></span><span id="loot-count">0 / 2 Funde</span></span></div>
         </section>
         <aside class="sidebar" aria-label="Spieloptionen">
           <section class="panel variants" aria-labelledby="variant-heading">
-            <p class="panel-kicker"><span data-icon="spark"></span> CHARAKTER & WELT</p><h2 id="variant-heading">Wähle deine Amelie</h2><p class="panel-description">Drei Looks, drei Stimmungen.</p>
+            <p class="panel-kicker"><span data-icon="spark"></span> <span id="variant-kicker">CHARAKTER & WELT</span></p><h2 id="variant-heading">Wähle deine Amelie</h2><p class="panel-description" id="variant-description">Drei Looks, drei Stimmungen.</p>
             <div id="variants" class="variant-list" role="group" aria-label="Amelie und Welt auswählen"></div>
           </section>
           <section class="panel controls" aria-labelledby="controls-heading">
