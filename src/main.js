@@ -25,6 +25,8 @@ let nearAction = null;
 let notice = null;
 let noticeTimer;
 let game;
+let storyCutsceneActive = false;
+let storyFinalPending = false;
 const stage = get('stage');
 const spell = get('spell');
 const inventory = get('inventory');
@@ -147,14 +149,22 @@ function refreshQuest() {
   const indoor = level === 'room';
   const canCast = equipped.hand === 'firstWand';
   const playingNearby = nearAction === 'handheld';
+  const storyActions = { sensor: 'Wand-Sensor untersuchen', laptop: 'Laptop nehmen', dock: 'Laptop anschließen', door: 'Wohnungstür untersuchen' };
   const action = intro ? 'Abendgeschichte anhören' : indoor
-    ? playingNearby ? 'Tetris auf dem Game Boy spielen' : nearAction === 'aquarium' ? 'Aquarium beobachten' : "In Jan's Wohnzimmer interagieren"
+    ? playingNearby ? 'Tetris auf dem Game Boy spielen' : nearAction === 'aquarium' ? 'Aquarium beobachten' : storyActions[nearAction] ?? "In Jan's Wohnzimmer interagieren"
     : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
   const title = intro ? 'GUTE NACHT, AMELIE' : indoor ? "JAN'S WOHNZIMMER" : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
-  const roomComplete = indoor && dropsByWorld.room.every(({ id }) => progress.owned.has(id));
+  const roomGoal = progress.story.cutsceneCompleted
+    ? 'Finde heraus, wo Jan ist.'
+    : progress.story.hasLaptop
+      ? 'Schließe Jans Laptop auf dem Couchtisch an.'
+      : 'Finde Jans Laptop und schließe ihn auf dem Couchtisch an.';
+  const goal = get('room-quest-goal');
+  goal.hidden = !indoor || storyCutsceneActive;
+  goal.textContent = roomGoal;
   const text = intro ? 'Die Toniebox erzählt ein Märchen.' : indoor
     ? (playingNearby ? 'Spiele Tetris am Game Boy mit E.' : nearAction === 'aquarium' ? 'Beobachte die Fische mit E.'
-      : roomComplete ? "Alle Fundstücke in Jan's Wohnzimmer gefunden." : 'Entdecke die leuchtenden Fundstücke.')
+      : storyActions[nearAction] ? `${storyActions[nearAction]} mit E.` : roomGoal)
     : !discovered
       ? (nearAction ? 'Untersuche den Stein mit E.' : 'Finde den leuchtenden Stein.')
       : (canCast ? 'Leertaste: einen Funken zaubern.' : 'Lege den Haselstab im Inventar an.');
@@ -202,9 +212,11 @@ function selectLevel() {
   levelDescription.textContent = intro ? introDescription : indoor ? roomDescription : forestDescription;
   for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.level === level));
   game?.select(selected, progress.equipped, activeDrops().filter(({ id }) => !progress.owned.has(id)), level);
+  if (indoor) game?.setRoomStory(progress.story);
   refreshFinds();
   refreshQuest();
   save();
+  if (indoor) queueMicrotask(maybeStartRoomIntro);
 }
 function finishIntro() {
   audio.stopVoice();
@@ -275,6 +287,96 @@ function enterTrainDestination() {
     story: trainDestinationStory, heading: 'ZIRNDORF KNEIPPALLEE', nextLabel: 'Abenteuer beginnen', onComplete: fadeToGame,
   });
 }
+function showRoomDialogue(text, speaker = 'Amelie', onComplete = () => {}, required = false) {
+  const skip = introDialogue.querySelector('[data-dialogue-skip]');
+  const hint = introDialogue.querySelector('.dialogue-hint');
+  const previousHint = hint.innerHTML;
+  hint.innerHTML = required
+    ? '<kbd>Enter</kbd> / <kbd>E</kbd> / <kbd>A / ×</kbd> oder Klick zum Bestätigen'
+    : '<kbd>Enter</kbd> / <kbd>E</kbd> / <kbd>A / ×</kbd> weiter · <kbd>Esc</kbd> / <kbd>B / ○</kbd> überspringen';
+  skip.hidden = required;
+  skip.disabled = required;
+  const finish = () => {
+    skip.hidden = false;
+    skip.disabled = false;
+    hint.innerHTML = previousHint;
+    audio.stopVoice();
+    if (!storyCutsceneActive) audio.setDucked(false);
+    onComplete();
+  };
+  audio.setDucked(true);
+  introFlow.start([{ kind: 'speech', speaker, text, voice: speaker === 'Heimscheisser' ? 'heimscheisser' : undefined }], {
+    onComplete: finish,
+    onSkip: finish,
+    onLine: (line) => audio.playVoice(line),
+    heading: "JAN'S WOHNZIMMER",
+    scene: 'room-story',
+    nextLabel: 'Weiter',
+  });
+}
+function maybeStartRoomIntro() {
+  if (level !== 'room' || progress.story.introduced || introFlow.open || gameMenu.open || inventory.open || storyCutsceneActive) return;
+  showRoomDialogue('Onkel Jan? Bist du hier? ... Komisch, die Wohnungstür war nur angelehnt. Alles fühlt sich so schwer an.', 'Amelie', () => {
+    progress.story.introduced = true;
+    save();
+    refreshQuest();
+  });
+}
+function beginRoomCutscene() {
+  if (!game || storyCutsceneActive || !progress.story.hasLaptop || progress.story.cutsceneCompleted) return;
+  storyCutsceneActive = true;
+  stage.classList.add('story-cutscene');
+  refreshQuest();
+  audio.setDucked(true);
+  const subtitles = get('story-subtitles');
+  game.startRoomCutscene({
+    onCue: (cue) => audio.playCue(cue),
+    onLine: (line) => {
+      subtitles.hidden = !line;
+      if (!line) { audio.stopVoice(); return; }
+      subtitles.dataset.voice = line.voice ?? '';
+      get('story-speaker').textContent = line.speaker;
+      get('story-text').textContent = line.text;
+      audio.playVoice(line);
+    },
+    onFinal: () => {
+      subtitles.hidden = true;
+      audio.stopVoice();
+      storyFinalPending = true;
+      showRoomDialogue('Hallo, Amelie. Schön, dass du da bist. Jan hat gesagt, du hilfst gerne beim Aufräumen.', 'Heimscheisser', () => {
+        storyFinalPending = false;
+        progress.story.cutsceneCompleted = true;
+        save();
+        game.finishRoomCutscene(() => {
+          storyCutsceneActive = false;
+          stage.classList.remove('story-cutscene');
+          game.setRoomStory(progress.story);
+          audio.setDucked(false);
+          refreshQuest();
+        });
+      }, true);
+    },
+  });
+}
+function useStoryAction(id) {
+  if (level !== 'room' || storyCutsceneActive || introFlow.open) return;
+  if (id === 'sensor') {
+    game.focusRoomSensor();
+    showRoomDialogue('Ein Smart-Home-Hub. Auf dem Aufkleber steht: „Projekt HEIMSCHEISSER v2.4 – Lokale Haussteuerung“.');
+  } else if (id === 'laptop' && !progress.story.hasLaptop) {
+    if (!collectItem(progress, 'janLaptop')) return;
+    game.setRoomStory(progress.story);
+    audio.playCue('pickup');
+    save();
+    bag.updateCount();
+    refreshQuest();
+    showRoomDialogue('Da ist Jans Laptop! Aber der Akku ist komplett leer. Ich sollte ihn auf dem Couchtisch an das Ladekabel anschließen.');
+  } else if (id === 'dock') {
+    beginRoomCutscene();
+  } else if (id === 'door' && progress.story.cutsceneCompleted) {
+    showRoomDialogue('Die Tür ist elektronisch verriegelt. Das rote Licht an der Wand beobachtet mich.');
+  }
+}
 function showBedroomLine(line) {
   audio.playVoice(line);
   if (line.camera) game?.setIntroCamera(line.camera);
@@ -336,6 +438,7 @@ function loadSaveSlot(index) {
   progress.owned.clear();
   for (const id of restored.owned) progress.owned.add(id);
   Object.assign(progress.equipped, restored.equipped);
+  Object.assign(progress.story, restored.story);
   selected = variants.find((variant) => variant.id === savedGame.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
   level = savedGame.level === 'room' ? 'room' : savedGame.level === 'intro' ? 'intro' : 'forest';
   selectLevel();
@@ -355,6 +458,7 @@ try {
     handheldButton: get('tabletop-game-boy'),
     onNearbyAction: (near) => { nearAction = near; refreshQuest(); },
     onHandheld: openHandheld,
+    onStoryAction: useStoryAction,
     onPickup: (id) => {
       if (!collectItem(progress, id)) return;
       audio.playCue('pickup');
@@ -372,6 +476,7 @@ selectLevel();
 if (level === 'intro') beginIntro();
 
 function openHandheld() {
+  if (storyCutsceneActive || introFlow.open) return;
   game.pause();
   notice = null;
   refreshQuest();
@@ -379,8 +484,9 @@ function openHandheld() {
 }
 handheld.addEventListener('close', () => game?.resume());
 function useWorldAction() {
-  if (!game) return;
+  if (!game || storyCutsceneActive || introFlow.open) return;
   if (level === 'room') {
+    if (['sensor', 'laptop', 'dock', 'door'].includes(nearAction)) { useStoryAction(nearAction); return; }
     if (nearAction === 'handheld') { openHandheld(); return; }
     if (nearAction !== 'aquarium') { showNotice('Geh zum Game Boy oder zum Aquarium.'); return; }
     game.inspectAquarium();
@@ -404,12 +510,12 @@ function castSpell() {
 }
 spell.addEventListener('click', useWorldAction);
 function openInventory() {
-  if (introFlow.open || introTransitioning) return;
+  if (introFlow.open || introTransitioning || storyCutsceneActive) return;
   game?.pause();
   bag.open(selected.outfit);
 }
 function openMenu() {
-  if (handheld.open || inventory.open || introFlow.open || introTransitioning) return;
+  if (handheld.open || inventory.open || introFlow.open || introTransitioning || storyCutsceneActive) return;
   if (gameMenu.open) { gameMenu.close(); return; }
   game?.pause();
   gameMenu.showModal();
@@ -449,6 +555,7 @@ restartConfirm.addEventListener('click', () => {
   progress.discovered = false;
   progress.owned.clear();
   for (const slot of Object.keys(progress.equipped)) progress.equipped[slot] = null;
+  Object.assign(progress.story, { introduced: false, hasLaptop: false, cutsceneCompleted: false });
   selected = variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
   level = 'intro';
   selectLevel();
@@ -460,6 +567,7 @@ inventory.addEventListener('close', () => game?.resume());
 gameMenu.addEventListener('close', () => {
   hideRestartConfirmation();
   game?.resume();
+  queueMicrotask(maybeStartRoomIntro);
 });
 connectGamepadDialogs({
   inventory,
@@ -467,7 +575,7 @@ connectGamepadDialogs({
   intro: introDialogue,
   hint: get('inventory-gamepad-hint'),
   onMenu: openMenu,
-  isBlocked: () => handheld.open,
+  isBlocked: () => handheld.open || (storyCutsceneActive && !introFlow.open),
   onInteract: () => { audio.unlock(); },
 });
 document.addEventListener('keydown', (event) => {
@@ -481,9 +589,11 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (introFlow.open) {
-    if (event.code === 'Escape') { event.preventDefault(); introFlow.skip(); }
+    if (event.code === 'KeyE' && introDialogue.dataset.scene === 'room-story') { event.preventDefault(); introFlow.advance(); }
+    if (event.code === 'Escape' && !storyFinalPending) { event.preventDefault(); introFlow.skip(); }
     return;
   }
+  if (storyCutsceneActive) return;
   const target = event.target;
   if (target.isContentEditable || target.matches?.('input, textarea, select')) return;
   if (event.code === 'KeyM') {

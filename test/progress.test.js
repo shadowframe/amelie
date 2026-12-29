@@ -73,6 +73,49 @@ test('saved snapshots keep equipment and items after live progress changes', () 
   assert.deepEqual(saved.items, ['trailBoots']);
 });
 
+test('legacy saves migrate story flags without changing wand or equipment', () => {
+  const progress = restoreProgress({ discovered: true, hand: 'firstWand', items: ['trailBoots'] });
+  assert.deepEqual(progress.story, { introduced: false, hasLaptop: false, cutsceneCompleted: false });
+  assert.ok(progress.owned.has('firstWand'));
+  assert.ok(progress.owned.has('trailBoots'));
+  assert.equal(progress.equipped.hand, 'firstWand');
+});
+
+test('laptop and completed cutscene restore consistently in either direction', () => {
+  for (const saved of [
+    { story: { hasLaptop: true } },
+    { story: { cutsceneCompleted: true } },
+    { items: ['janLaptop'] },
+  ]) {
+    const progress = restoreProgress(saved);
+    assert.equal(progress.story.hasLaptop, true);
+    assert.ok(progress.owned.has('janLaptop'));
+    assert.equal(progress.story.cutsceneCompleted, saved.story?.cutsceneCompleted === true);
+    assert.deepEqual(restoreProgress(saveProgress(progress, 'room')), progress);
+  }
+  const progress = restoreProgress(null);
+  assert.ok(collectItem(progress, 'janLaptop'));
+  assert.equal(progress.story.hasLaptop, true);
+  const equipment = { ...progress.equipped };
+  assert.equal(toggleEquipment(progress, 'janLaptop'), false);
+  assert.deepEqual(progress.equipped, equipment);
+});
+
+test('story snapshots are isolated and normalize completed cutscenes without mutating progress', () => {
+  const progress = restoreProgress(null);
+  progress.story.introduced = true;
+  progress.story.cutsceneCompleted = true;
+  const saved = saveProgress(progress, 'room');
+  assert.deepEqual(saved.story, { introduced: true, hasLaptop: true, cutsceneCompleted: true });
+  assert.ok(saved.items.includes('janLaptop'));
+  assert.equal(progress.story.hasLaptop, false);
+  assert.equal(progress.owned.has('janLaptop'), false);
+  progress.story.introduced = false;
+  progress.story.cutsceneCompleted = false;
+  assert.deepEqual(saved.story, { introduced: true, hasLaptop: true, cutsceneCompleted: true });
+  assert.ok(restoreProgress(saved).owned.has('janLaptop'));
+});
+
 test('old saves keep the wand and only the rune quest grants it', () => {
   const legacy = restoreProgress({ variant: 'mist', discovered: true, hand: 'firstWand' });
   assert.ok(legacy.owned.has('firstWand'));

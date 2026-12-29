@@ -15,6 +15,7 @@ export const items = Object.freeze({
   starPin: { name: 'Sternenbrosche', slot: 'accessory', icon: 'jewel', color: '#ffc7fb', base: '#754d99', trim: '#ffbcec', description: 'Ein funkelnder Stern aus den Mondterrassen.' },
   aquaPin: { name: 'Aquamarinbrosche', slot: 'accessory', icon: 'jewel', color: '#a7fce9', base: '#327d83', trim: '#75dad8', description: 'Eine kleine Brosche, die wie das Wasser im Aquarium schimmert.' },
   houseShoes: { name: 'Filzschuhe', slot: 'feet', icon: 'boot', color: '#ffd7a0', base: '#825b78', trim: '#efb9a2', description: 'Weiche Hausschuhe mit einem warmen Filzsaum.' },
+  janLaptop: { name: 'Jans Laptop', slot: null, icon: 'gamepad', color: '#b8d7e5', base: '#596c7a', trim: '#a6bdc9', description: 'Jans Laptop. Vielleicht verrät er mehr über das Geheimnis des Hauses.' },
 });
 
 // Positions are on the walkable ground; each item can be found once across all worlds.

@@ -11,6 +11,11 @@ function itemArt(item, fallback) {
   return `<span class="item-art"${item ? ` style="--item-color:${item.color}"` : ''}>${icon(item?.icon ?? fallback)}</span>`;
 }
 
+function itemIcon(id, item) {
+  if (id !== 'janLaptop') return icon(item.icon);
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="12" rx="1"/><path d="M4 16 2 20h20l-2-4M9 18h6"/></svg>';
+}
+
 export function makeInventoryView(dialog, progress, onToggle) {
   const slotsView = dialog.querySelector('#gear-slots');
   const bagView = dialog.querySelector('#bag-items');
@@ -116,11 +121,11 @@ export function makeInventoryView(dialog, progress, onToggle) {
       const equipped = progress.equipped[item.slot] === id;
       const slot = slots.find(({ id: slotId }) => slotId === item.slot);
       return `<li class="bag-item${equipped ? ' equipped' : ''}">
-        <div class="item-model" data-model-view="item:${id}" style="--item-color:${item.color}" aria-label="3D-Modell: ${item.name}"><span class="item-model-fallback">${icon(item.icon)}</span></div>
+        <div class="item-model" data-model-view="item:${id}" style="--item-color:${item.color}" aria-label="3D-Modell: ${item.name}"><span class="item-model-fallback">${itemIcon(id, item)}</span></div>
         <div class="bag-item-copy">
-          <div class="bag-item-heading"><div><strong>${item.name}</strong><small>${equipped ? 'Angelegt' : slot.name}</small></div></div>
+          <div class="bag-item-heading"><div><strong>${item.name}</strong><small>${equipped ? 'Angelegt' : slot?.name ?? 'Questgegenstand'}</small></div></div>
           <p>${item.description}</p>
-          <button type="button" class="equip-button" aria-label="${item.name} ${equipped ? 'ablegen' : 'anlegen'}" data-item="${id}">${equipped ? 'Ablegen' : 'Anlegen'}</button>
+          ${slot ? `<button type="button" class="equip-button" aria-label="${item.name} ${equipped ? 'ablegen' : 'anlegen'}" data-item="${id}">${equipped ? 'Ablegen' : 'Anlegen'}</button>` : ''}
         </div>
       </li>`;
     }).join('') : `<li class="bag-empty">${icon('spark')}<div><strong>Noch nichts gefunden</strong><p>Geh zu einem leuchtenden Fundstück. Amelie sammelt es in der Nähe ein.</p></div></li>`;

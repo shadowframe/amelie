@@ -28,6 +28,7 @@ export function makeDialogue(dialog, onComplete) {
     if (!line) return;
     clearTimeout(holdTimer);
     dialog.dataset.kind = line.kind;
+    dialog.dataset.voice = line.voice ?? '';
     kind.textContent = kindLabels[line.kind] ?? 'DIALOG';
     speaker.textContent = line.speaker;
     text.textContent = line.text;

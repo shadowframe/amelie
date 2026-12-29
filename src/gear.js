@@ -1,7 +1,19 @@
 // The same shapes are used for floating loot and for what Amelie wears.
 export function modelGear(item, box) {
   const { base, trim, slot, icon } = item;
-  if (slot === 'hand') {
+  if (slot === null) {
+    box(0, .025, 0, .62, .05, .40, base);
+    box(0, .055, -.025, .53, .012, .23, '#334652');
+    for (const z of [-.105, -.045, .015]) {
+      for (const x of [-.20, -.12, -.04, .04, .12, .20]) {
+        box(x, .064, z, .055, .006, .035, trim);
+      }
+    }
+    box(0, .064, .12, .15, .006, .075, trim);
+    box(0, .235, -.185, .62, .40, .045, base);
+    box(0, .235, -.159, .54, .32, .009, '#4b8495');
+    box(0, .405, -.154, .018, .018, .008, trim);
+  } else if (slot === 'hand') {
     box(0, .185, 0, .053, .50, .053, base);
     box(0, .413, 0, .064, .092, .063, trim);
     box(0, .467, 0, .094, .094, .094, trim).rotation.z = Math.PI / 4;
