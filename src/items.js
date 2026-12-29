@@ -22,7 +22,7 @@ export const dropsByWorld = {
   sun: [{ id: 'meadowPin', x: -1.95, z: 1.57 }, { id: 'trailBoots', x: 2.45, z: -1.27 }],
   mist: [{ id: 'mossCape', x: 2.17, z: 1.32 }, { id: 'mistBoots', x: -2.12, z: -2.98 }],
   star: [{ id: 'moonCape', x: -1.72, z: .20 }, { id: 'starPin', x: 2.20, z: -2.04 }],
-  room: [{ id: 'aquaPin', x: -3.28, z: -2.98 }, { id: 'houseShoes', x: -1.02, z: 2.30 }],
+  room: [{ id: 'aquaPin', x: -1.88, z: -4.06 }, { id: 'houseShoes', x: -.87, z: 1.72 }],
 };
 
 export const pickupRadius = .70;

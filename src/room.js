@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { furniture, roomBounds } from './room-layout.js';
+import { floorBands, furniture, roomBounds, roomPlan } from './room-layout.js';
 
 const wood = ['#805237', '#87573a', '#8e5d3e', '#935e3d', '#996347', '#a16b4b', '#a37051'];
 const walnut = '#67432f';
@@ -9,8 +9,6 @@ const ink = '#292a2b';
 const plaster = '#d6c6b5';
 const cabinet = '#e5ddd0';
 const paper = '#f1eadc';
-const softStone = '#d0bfae';
-const rail = '#aaa298';
 const metal = '#707e7d';
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -48,104 +46,115 @@ export function makeRoom() {
     box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color, kind);
   }
 
-  const left = roomBounds.minX - .18, right = roomBounds.maxX + .18;
-  const back = roomBounds.minZ - .34, front = roomBounds.maxZ + .18;
-  const wallHeight = 3.87, innerLeft = left + .18, innerBack = back + .18;
-  // The cut edges show the thickness and joinery of the floor, not a second wall.
-  slab(left + .08, right - .08, back + .05, front - .06, -.32, .16, '#423025');
-  slab(left, right, back, front, -.19, .23, '#674331');
-  slab(left, right, back, front, -.078, .060, '#4b3226');
-  box((left + right) / 2, -.113, front - .006, right - left, .027, .016, '#aa7954', 'trim');
-  box(right - .006, -.113, (back + front) / 2, .016, .027, front - back, '#aa7954', 'trim');
-  const rows = 33;
-  const rowWidth = (front - back) / rows;
-  for (let row = 0; row < rows; row++) {
-    const z = back + (row + .5) * rowWidth;
-    for (let x = left; x < right;) {
-      const remaining = right - x;
-      if (remaining < .01) break;
-      const length = x === left ? .82 + random() * 2.28 : 1.96 + random() * 1.33;
-      const w = remaining < length + .48 ? remaining : length;
-      const tone = Math.floor(random() * wood.length);
-      box(x + w / 2, -.029, z, w - .009, .058, rowWidth - .009, wood[tone]);
-      const n = w > 2.4 ? 2 : 1;
-      for (let line = 0; line < n; line++) {
-        const stroke = w * (.12 + random() * .30);
-        const gx = x + stroke / 2 + (w - stroke) * (.13 + random() * .73);
-        const gz = z + (random() - .5) * rowWidth * .66;
-        box(gx, .0005, gz, stroke, .001, .007 + random() * .009, wood[tone === 0 ? 1 : tone - 1], 'trim');
+  const { minX: left, maxX: right, minZ: back, maxZ: front } = roomBounds;
+  const { partitionX, partitionEnd, hallEnd, nookX, nicheEnd, screenX, kitchenStart } = roomPlan;
+  const wallHeight = 3.26;
+  for (const { x0, x1, z0, z1 } of floorBands) {
+    slab(x0, x1, z0, z1, -.28, .18, '#47362b');
+    slab(x0, x1, z0, z1, -.135, .12, '#a27859');
+    const rows = Math.ceil((z1 - z0) / .31);
+    const rowWidth = (z1 - z0) / rows;
+    const woodEnd = z0 === kitchenStart ? 1.53 : x1;
+    for (let row = 0; row < rows; row++) {
+      const z = z0 + (row + .5) * rowWidth;
+      for (let x = x0; x < woodEnd;) {
+        const length = x === x0 ? .72 + random() * 1.45 : 1.48 + random() * 1.42;
+        const remaining = woodEnd - x;
+        const w = remaining < length + .24 ? remaining : length;
+        const tone = Math.floor(random() * wood.length);
+        box(x + w / 2, -.036, z, w - .005, .072, rowWidth - .006, wood[tone]);
+        const grainLength = w * (.22 + random() * .43);
+        box(x + w * .51, .0005, z + (random() - .5) * rowWidth * .66, grainLength, .001, .008, wood[Math.max(0, tone - 1)], 'trim');
+        x += w;
       }
-      x += w;
     }
   }
-
-  slab(left, right, back, innerBack, wallHeight / 2, wallHeight, plaster);
-  slab(left, innerLeft, innerBack, front, wallHeight / 2, wallHeight, '#e1d3c4');
-  slab(left, right, back, innerBack + .015, wallHeight + .018, .036, '#b8a391');
-  slab(left, innerLeft + .015, innerBack + .015, front, wallHeight + .018, .036, '#b8a391');
-  box(0, .076, innerBack + .023, right - left - .31, .152, .046, '#ac8c75');
-  box(innerLeft + .021, .076, .01, .042, .152, 10.02, '#ae907c');
-  box(0, .153, innerBack + .035, right - left - .33, .023, .034, '#d7bda4', 'trim');
-  box(innerLeft + .033, .153, .01, .034, .023, 10.02, '#d7bda4', 'trim');
-
-  // Daylight window: pale glazing behind folded curtain panels on the side wall.
-  const windowZ = -1.52, windowY = 2.10;
-  box(innerLeft + .018, windowY, windowZ, .04, 2.47, 4.28, '#a18f82');
-  box(innerLeft + .042, windowY, windowZ, .030, 2.34, 4.13, paper);
-  box(innerLeft + .064, windowY, windowZ, .019, 2.19, 3.98, '#b9d1cf', 'glow');
-  box(innerLeft + .075, windowY + .61, windowZ, .013, .91, 3.98, '#cce0d9', 'glow');
-  box(innerLeft + .086, windowY - .86, windowZ, .021, .40, 3.98, '#d5ddd1', 'glow');
-  for (const z of [-3.48, -2.15, -.88, .44]) box(innerLeft + .082, windowY, z, .045, 2.23, .052, paper);
-  box(innerLeft + .084, windowY + .09, windowZ, .047, .056, 4.03, paper);
-  for (const y of [1.01, 3.19]) box(innerLeft + .092, y, windowZ, .058, .071, 4.09, paper);
-  box(innerLeft + .135, .905, windowZ, .27, .075, 4.41, '#f3e8d8');
-  box(innerLeft + .17, 3.51, windowZ, .082, .062, 4.75, '#5e5045');
-  for (const side of [-1, 1]) {
-    box(innerLeft + .173, 3.51, windowZ + side * 2.38, .11, .10, .09, walnut);
-    for (let fold = 0; fold < 8; fold++) {
-      const z = windowZ + side * (1.45 + fold * .116);
-      const h = 2.83 + Math.sin(fold * .84) * .046;
-      const x = innerLeft + .161 + (fold % 2) * .059 + fold * .005;
-      box(x, 3.46 - h / 2, z, .14, h, .126, fold % 2 ? '#f3eee6' : '#dbd6d1', 'soft');
-      box(innerLeft + .176, 3.49, z, .052, .078, .038, '#bfb0a3', 'trim');
-    }
+  const kitchenFloorX = 1.53;
+  const slate = ['#42413f', '#484643', '#514e4a', '#474441'];
+  slab(kitchenFloorX, right, kitchenStart, front, -.041, .067, '#393733');
+  const tileW = (right - kitchenFloorX) / 8, tileD = (front - kitchenStart) / 8;
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    box(kitchenFloorX + (col + .5) * tileW, -.025, kitchenStart + (row + .5) * tileD,
+      tileW - .013, .050, tileD - .013, slate[(row * 3 + col * 5 + Math.floor(col / 3)) % slate.length]);
   }
 
-  // A blank, matte projection surface stands away from the slat panel.
-  const screenX = -.46;
-  box(screenX, 1.98, innerBack + .028, 4.35, 3.75, .057, '#433229');
+  function wall(x0, x1, z0, z1, height = wallHeight, color = plaster) {
+    slab(x0, x1, z0, z1, height / 2, height, color);
+    slab(x0, x1, z0, z1, height + .014, .028, '#b8a391', 'trim');
+  }
+  wall(partitionX - .15, nookX + .15, back - .17, back);
+  wall(partitionX - .09, partitionX + .09, back, -1.11, 2.92, '#e1d3c4');
+  wall(partitionX - .09, partitionX + .09, -1.11, partitionEnd, .94, '#e1d3c4');
+  wall(left, partitionX - .09, hallEnd - .15, hallEnd, 2.83, '#e3d8c8');
+  wall(nookX, nookX + .15, back, nicheEnd, 2.92, '#ddd0c2');
+  wall(screenX, nookX + .15, nicheEnd, nicheEnd + .16, 2.92, '#ddd0c2');
+  wall(screenX, screenX + .16, nicheEnd + .16, kitchenStart, 2.92, '#c7b2a1');
+  wall(screenX, right + .15, kitchenStart - .16, kitchenStart, 2.73, '#ded5c7');
+  wall(right, right + .15, kitchenStart, front - .16, 2.76, '#d7cabc');
+  box(partitionX + .1, .085, (back + partitionEnd) / 2, .043, .17, partitionEnd - back, '#ae907c');
+  box((partitionX + nookX) / 2, .08, back + .025, nookX - partitionX, .16, .046, '#ac8c75');
+
+  // Closed interior door at the end of the hall. The divider stops by the sofa.
+  const entryDoorX = -4.87;
+  box(entryDoorX, 1.196, hallEnd + .04, 1.23, 2.41, .052, '#b7ac9f');
+  box(entryDoorX, 1.18, hallEnd + .083, 1.10, 2.30, .043, '#f2eadd');
+  box(entryDoorX + .31, 1.12, hallEnd + .12, .107, .042, .056, '#89857c', 'trim');
+  box(entryDoorX, .195, hallEnd + .112, .63, .075, .017, '#c2b5a5', 'trim');
+  box(entryDoorX, .014, hallEnd + .57, 1.14, .028, .52, '#968578', 'soft');
+
+  // Balcony door between two windows; sheer curtains and low radiators flank it.
+  const windowZ = back + .042, windowX = .03;
+  const windowW = 5.37, doorW = 1.42;
+  box(windowX, 1.86, windowZ, windowW, 2.46, .06, '#a7998b');
+  for (const dir of [-1, 1]) {
+    const w = (windowW - doorW) / 2;
+    const x = windowX + dir * (doorW / 2 + w / 2);
+    box(x, 1.88, windowZ + .036, w - .06, 2.32, .052, '#e7e0d3');
+    box(x, 1.88, windowZ + .068, w - .19, 2.18, .027, '#749393', 'glow');
+    box(x, 2.40, windowZ + .083, w - .21, 1.12, .010, '#a7bdb7', 'glow');
+    box(x, 1.43, windowZ + .097, w - .10, .055, .052, paper);
+    box(x, .685, windowZ + .132, w, .074, .26, paper);
+    box(x, .333, windowZ + .16, w - .155, .46, .18, '#e3dbcf', 'soft');
+    for (let i = -7; i <= 7; i++) box(x + i * .108, .333, windowZ + .259, .019, .40, .029, '#f2e9db', 'trim');
+    for (let i = 0; i < 13; i++) {
+      const curtainX = windowX + dir * (.84 + i * .145);
+      const height = 2.67 + Math.sin(i * 1.49) * .045;
+      box(curtainX, 3.12 - height / 2, windowZ + .206 + (i % 2) * .059,
+        .152, height, .135, i % 2 ? '#f0ebe4' : '#dbd6d1', 'soft');
+    }
+  }
+  box(windowX, 1.53, windowZ + .083, doorW, 3.02, .10, paper);
+  box(windowX, 1.56, windowZ + .141, doorW - .19, 2.77, .035, '#4b6a6e', 'glow');
+  box(windowX, 2.24, windowZ + .164, doorW - .23, 1.37, .013, '#87a8a9', 'glow');
+  box(windowX, .63, windowZ + .164, doorW - .23, .62, .014, '#654f44', 'glow');
+  box(windowX, .944, windowZ + .178, doorW - .20, .053, .042, '#9ba6a2', 'trim');
+  box(windowX + .51, 1.49, windowZ + .202, .115, .052, .07, '#d9ded5', 'trim');
+  box(windowX, .035, windowZ + .18, doorW + .11, .070, .32, '#c3b4a1', 'trim');
+  box(windowX, .015, windowZ + .76, 1.18, .030, .48, '#494844', 'soft');
+  box(windowX, 3.16, windowZ + .259, 5.89, .055, .057, '#665b52');
+
+  // Projection wall faces the sectional. Its short return forms the plant and guitar niche.
+  const screenZ = (nicheEnd + kitchenStart) / 2;
+  box(screenX - .026, 1.46, screenZ, .057, 2.89, kitchenStart - nicheEnd - .22, '#413027');
   const slatColors = [walnut, '#85583b', '#9d6a48', '#73503b', '#8f5e40'];
-  for (let i = 0; i < 38; i++) {
-    box(screenX + (i - 18.5) * .112, 1.98, innerBack + .073, .082, 3.75, .071, slatColors[i % slatColors.length]);
+  for (let i = 0; i < 42; i++) {
+    box(screenX - .065, 1.46, screenZ + (i - 20.5) * .089, .071, 2.87, .062, slatColors[i % slatColors.length]);
   }
-  box(screenX, 3.658, innerBack + .124, 3.98, .10, .107, '#47372e');
-  box(screenX, 2.55, innerBack + .125, 3.77, 2.12, .047, '#c2ae94');
-  box(screenX, 2.55, innerBack + .154, 3.70, 2.055, .018, '#f5ead6', 'glow');
-  box(screenX, 1.487, innerBack + .157, 3.84, .048, .052, '#756657');
-  const console = furniture.console;
-  box(console.x, .137, console.z, console.w - .22, .25, console.d - .17, '#332c2a');
-  box(console.x, .36, console.z - .006, console.w - .03, .44, console.d - .035, '#4a3c35');
-  box(console.x, .605, console.z, console.w, .075, console.d, '#8e6245');
-  for (let i = -1; i <= 1; i++) {
-    box(console.x + i * .948, .37, console.z + .355, .922, .407, .026, i ? '#72513c' : '#513c32');
-    box(console.x + i * .948, .506, console.z + .372, .228, .022, .013, '#aa8466', 'trim');
+  box(screenX - .119, 1.70, screenZ + .025, .049, 1.94, 3.40, '#ae9a83');
+  box(screenX - .151, 1.70, screenZ + .025, .021, 1.87, 3.33, '#f2ebdd', 'glow');
+  box(screenX - .155, .737, screenZ + .025, .050, .034, 3.41, '#817261');
+  for (const z of [-3.02, -1.94]) {
+    box(partitionX + .123, 1.88, z, .094, 1.51, .81, '#292522');
+    box(partitionX + .185, 1.88, z, .052, 1.44, .75, '#9a6849');
+    for (let row = -7; row <= 7; row++) {
+      box(partitionX + .217, 1.88 + row * .087, z + Math.sin(row * .65) * .045, .016, .024,
+        .47 + Math.cos(row * .42) * .115, '#453128', 'trim');
+    }
   }
-  box(console.x, .704, console.z + .045, 1.22, .119, .216, ink, 'soft');
-  box(console.x, .704, console.z + .156, 1.13, .064, .010, '#3f403e', 'trim');
-
-  // Living area: low woven rug, offset sectional, and a thin oak slab on steel legs.
-  box(-3.71, .012, .15, 4.16, .025, 4.65, '#b4a48f');
-  box(-3.71, .027, .15, 4.03, .013, 4.52, '#d3c2a9', 'trim');
-  box(-3.71, .035, .15, 3.73, .010, 4.22, '#c8b7a0', 'trim');
-  for (const s of [-1, 1]) {
-    for (const offset of [1.91, 1.96]) box(-3.71 + s * offset, .037, .15, .017, .007, 4.49, '#e0cfb7', 'trim');
-    for (const offset of [2.15, 2.20]) box(-3.71, .037, .15 + s * offset, 4, .007, .017, '#e0cfb7', 'trim');
-    for (let i = 0; i < 44; i++) box(-5.65 + i * .09, .013, .15 + s * 2.36, .019, .013, .11, '#bca88d', 'trim');
-  }
-  for (let i = 0; i < 15; i++) {
-    box(-2.01, .041, -1.77 + i * .271, .113, .005, .012, '#d4c2aa', 'trim');
-  }
-  const { sofa, chaise, table } = furniture;
+  const { sofa, chaise, table, speaker } = furniture;
+  box(speaker.x, .51, speaker.z, speaker.w, 1.02, speaker.d, walnut, 'soft');
+  box(speaker.x - speaker.w / 2, .47, speaker.z, .031, .87, speaker.d - .059, '#2a2b28');
+  box(speaker.x - speaker.w / 2 - .018, .254, speaker.z + .16, .014, .027, .035, '#a39152', 'trim');
   const couchEdge = sofa.x + sofa.w / 2;
   const chaiseEdge = chaise.x + chaise.w / 2;
   function sofaBase(x, z, w, d) {
@@ -158,18 +167,18 @@ export function makeRoom() {
   sofaBase(sofa.x, sofa.z, sofa.w, sofa.d);
   sofaBase((couchEdge + chaiseEdge) / 2, chaise.z, chaiseEdge - couchEdge, chaise.d);
   box(sofa.x - .62, .754, sofa.z, .311, 1.008, sofa.d - .028, '#676a72', 'soft');
-  box(sofa.x + .028, .63, sofa.z - 1.937, 1.48, .625, .247, '#74767d', 'soft');
-  box(sofa.x - .213, .59, chaise.z + .412, 1.07, .536, .19, '#70737a', 'soft');
+  box(sofa.x + .028, .63, sofa.z - sofa.d / 2 + .14, sofa.w - .055, .625, .247, '#74767d', 'soft');
+  box(sofa.x - .213, .59, chaise.z + chaise.d / 2 - .12, 1.07, .536, .19, '#70737a', 'soft');
   for (let i = 0; i < 3; i++) {
-    const z = sofa.z - 1.298 + i * .913;
-    box(sofa.x + .146, .556, z, 1.228, .234, .892, i % 2 ? '#84868a' : '#8a8b8e', 'soft');
-    box(sofa.x + .723, .562, z, .02, .014, .77, '#959497', 'trim');
-    box(sofa.x - .431, .937, z, .337, .585, .884, i % 2 ? '#818286' : '#898a8d', 'soft', 0, 0, .184);
+    const z = sofa.z - 1.48 + i * 1.03;
+    box(sofa.x + .146, .556, z, 1.228, .234, .993, i % 2 ? '#84868a' : '#8a8b8e', 'soft');
+    box(sofa.x + .723, .562, z, .02, .014, .91, '#959497', 'trim');
+    box(sofa.x - .431, .937, z, .337, .585, .980, i % 2 ? '#818286' : '#898a8d', 'soft', 0, 0, .184);
   }
   box((sofa.x - .413 + chaiseEdge) / 2, .558, chaise.z - .013, chaiseEdge - sofa.x + .386, .237, chaise.d - .072, '#83858a', 'soft');
   box(sofa.x - .441, .943, chaise.z - .009, .336, .593, .915, '#898a8c', 'soft', 0, 0, .166);
-  box(-4.937, .883, -1.52, .230, .422, .406, '#d7b99b', 'soft', -.122, -.214, .244);
-  box(-4.922, .855, 1.40, .245, .385, .410, '#acabad', 'soft', .047, .194, .258);
+  box(sofa.x - .19, .883, sofa.z - .81, .230, .422, .406, '#d7b99b', 'soft', -.122, -.214, .244);
+  box(sofa.x - .18, .855, chaise.z + .24, .245, .385, .410, '#acabad', 'soft', .047, .194, .258);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     box(table.x + sx * .438, .256, table.z + sz * .853, .043, .445, .046, ink);
   }
@@ -181,79 +190,89 @@ export function makeRoom() {
   box(table.x - .127, .579, table.z - .331, .263, .018, .365, '#ded4be', 'trim', .113);
   box(table.x - .12, .593, table.z - .34, .27, .009, .38, '#6d8881', 'trim', .113);
 
-  // The base and wall cabinetry share a restrained palette with the island.
-  const kitchen = furniture.kitchen;
-  const kx0 = kitchen.x - kitchen.w / 2, kx1 = kitchen.x + kitchen.w / 2;
-  const kz0 = kitchen.z - kitchen.d / 2, kz1 = kitchen.z + kitchen.d / 2;
-  const counterY = 1.102, sinkX = 3.54, sinkZ = -4.63, sinkW = .60, sinkD = .48;
-  const sinkX0 = sinkX - sinkW / 2, sinkX1 = sinkX + sinkW / 2;
-  const sinkZ0 = sinkZ - sinkD / 2, sinkZ1 = sinkZ + sinkD / 2;
-  function cabinetBase(x, z, w, d) {
-    box(x, .063, z, w - .16, .126, d - .16, '#5e4d44');
-    box(x, .574, z - .022, w - .029, .921, d - .065, cabinet);
+  // The kitchen turns away from the screen wall: a short microwave run, then
+  // the longer sink run along the outside wall. The hob belongs on the island.
+  function cabinetRun(run, main) {
+    const w = main ? run.d : run.w, d = main ? run.w : run.d;
+    const edge = d / 2;
+    const local = (x, y, z, width, height, depth, color, kind) => {
+      if (main) box(run.x - z, y, run.z + x, width, height, depth, color, kind, -Math.PI / 2);
+      else box(run.x + x, y, run.z + z, width, height, depth, color, kind);
+    };
+    const number = main ? 5 : 3;
+    const section = w / number;
+    const tall = main ? section : 0;
+    const countertop = w - tall;
+    local(0, .068, 0, w - .12, .136, d - .15, '#594943');
+    local(0, .56, -.028, w - .027, .9, d - .064, cabinet);
+    local(-tall / 2, 1.06, 0, countertop, .105, d, '#956a48', 'soft');
+    local(-tall / 2, 1.115, 0, countertop - .012, .018, d - .023, '#ad8059', 'trim');
+    for (let i = 0; i < number; i++) {
+      const x = (i + .5) * section - w / 2;
+      if (main && i === number - 1) {
+        local(x, 1.36, -.02, section - .015, 2.44, d - .038, cabinet);
+        local(x, 1.37, edge - .02, section - .025, 2.40, .044, paper);
+        local(x, 1.13, edge + .009, section - .04, .016, .016, '#b8aaa0', 'trim');
+        local(x - section * .25, 1.60, edge + .026, .025, .24, .038, ink, 'trim');
+        continue;
+      }
+      const dishwasher = main && i === 1;
+      local(x, .575, edge - .032, section - .017, .833, .049, dishwasher ? '#8b8d89' : i % 2 ? cabinet : paper);
+      local(x, .895, edge + .006, section * .39, .027, .038, dishwasher ? '#383b39' : '#51493f', 'trim');
+      if (!main && i < 2) {
+        for (const y of [.39, .64]) local(x, y, edge - .002, section - .03, .014, .012, '#b8a99d', 'trim');
+      }
+      const microwave = !main && i === 1;
+      local(x, 2.17, -edge + .315, section - .016, .93, .57, cabinet);
+      local(x, 2.17, -edge + .610, section - .028, .887, .038, microwave ? '#777771' : paper);
+      if (microwave) {
+        local(x - .061, 2.184, -edge + .640, section - .149, .381, .031, '#373d3d');
+        local(x + section * .36, 2.14, -edge + .667, .033, .17, .032, '#adada4', 'trim');
+      } else {
+        local(x + section * .26, 1.89, -edge + .643, .032, .15, .043, '#51493f', 'trim');
+        if (main && i > 1) {
+          local(x, 2.315, -edge + .641, section - .135, .44, .016, '#919894');
+          local(x, 2.315, -edge + .659, .031, .44, .013, paper, 'trim');
+        }
+      }
+    }
+    const tiles = ['#d6ccc2', '#ddd6cc', '#cfc2b4', '#e7ddd0'];
+    for (let row = 0; row < 3; row++) for (let col = 0; col < number * 3 - (main ? 3 : 0); col++) {
+      const tile = section / 3;
+      local((col + .5) * tile - w / 2, 1.22 + row * .175, -edge + .052,
+        tile - .01, .163, .042, tiles[(row + col * 3) % tiles.length], 'trim');
+    }
+    local(-tall / 2, 1.684, -edge + .49, countertop - .09, .022, .052, '#f4d8a4', 'glow');
+    if (main) {
+      const x = w * .087, z = .10;
+      local(x, 1.131, z, .655, .019, .497, '#898b84');
+      local(x, 1.145, z, .557, .012, .389, '#546460');
+      local(x - .155, 1.160, z, .229, .011, .327, '#71817a', 'trim');
+      local(x + .072, 1.252, z - .294, .055, .266, .055, metal);
+      local(x + .072, 1.379, z - .212, .058, .053, .214, '#a0a8a0', 'trim');
+      local(x + .072, 1.348, z - .115, .052, .085, .053, metal);
+    }
   }
-  function door(x, y, z, w, h, color, pullY) {
-    box(x, y, z, w, h, .043, color);
-    box(x, pullY, z + .032, Math.min(.25, w * .56), .023, .028, '#594e47', 'trim');
-  }
-  cabinetBase(kitchen.x, kitchen.z, kitchen.w, kitchen.d);
-  for (const [x, w] of [[2.88, .484], [3.50, .716], [4.23, .703], [4.87, .547], [6.16, .366]]) {
-    door(x, .586, kz1 - .043, w, .811, x > 4 ? cabinet : paper, .889);
-  }
-  const rangeX = 5.52;
-  box(rangeX, .598, kz1 - .044, .69, .803, .051, '#4b4c4a');
-  box(rangeX, .534, kz1 - .013, .584, .463, .025, ink);
-  box(rangeX, .526, kz1 + .002, .489, .324, .010, '#59605e', 'trim');
-  box(rangeX, .73, kz1 + .006, .522, .035, .038, '#a8a39c', 'trim');
-  for (let i = -1; i <= 1; i++) box(rangeX + i * .142, .891, kz1 - .006, .058, .053, .037, '#bfbbb2', 'trim');
-  slab(kx0, sinkX0, kz0, kz1, counterY, .135, paper);
-  slab(sinkX1, kx1, kz0, kz1, counterY, .135, paper);
-  slab(sinkX0, sinkX1, kz0, sinkZ0, counterY, .135, paper);
-  slab(sinkX0, sinkX1, sinkZ1, kz1, counterY, .135, paper);
-  box(kitchen.x, 1.052, kz1 - .01, kitchen.w, .036, .023, softStone, 'trim');
-  box(sinkX, 1.047, sinkZ, sinkW - .041, .023, sinkD - .048, '#424e4a');
-  for (const s of [-1, 1]) {
-    box(sinkX + s * (sinkW / 2 - .019), 1.107, sinkZ, .037, .105, sinkD, metal);
-    box(sinkX, 1.107, sinkZ + s * (sinkD / 2 - .019), sinkW, .105, .038, metal);
-    box(sinkX + s * sinkW / 2, 1.175, sinkZ, .033, .018, sinkD + .033, '#9ca7a1', 'trim');
-    box(sinkX, 1.175, sinkZ + s * sinkD / 2, sinkW, .018, .032, '#9ca7a1', 'trim');
-  }
-  box(sinkX + .09, 1.292, sinkZ - .34, .056, .247, .052, '#9ca7a1');
-  box(sinkX + .09, 1.401, sinkZ - .246, .056, .051, .236, '#9ca7a1');
-  box(sinkX + .09, 1.373, sinkZ - .13, .057, .082, .058, '#9ca7a1');
-  box(rangeX, 1.181, kitchen.z + .027, .74, .023, .64, ink);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = rangeX + sx * .18, z = kitchen.z + sz * .14 + .027;
-    box(x, 1.198, z, .218, .013, .189, '#707370', 'trim');
-    box(x, 1.207, z, .169, .012, .142, '#383e3c', 'soft');
-  }
-  box(kitchen.x, 1.667, innerBack + .042, kitchen.w, .995, .067, '#ab9b8b');
-  const tileColors = ['#dad0c1', '#d2c8bc', '#dbd2c6', '#e3d9cd'];
-  for (let row = 0; row < 5; row++) for (let col = 0; col < 12; col++) {
-    box(kx0 + (col + .5) * kitchen.w / 12, 1.27 + row * .197, innerBack + .084,
-      kitchen.w / 12 - .012, .184, .024, tileColors[(row * 3 + col) % tileColors.length], 'trim');
-  }
-  box(kitchen.x, 2.729, innerBack + .32, kitchen.w, 1.14, .61, '#d9cdbf');
-  for (let i = 0; i < 5; i++) {
-    door(kx0 + (i + .5) * kitchen.w / 5, 2.729, innerBack + .631, kitchen.w / 5 - .018, 1.10, i % 2 ? cabinet : paper, 2.308);
-  }
-  box(kitchen.x, 3.318, innerBack + .325, kitchen.w + .03, .059, .66, paper);
-  box(kitchen.x, 2.151, innerBack + .416, kitchen.w - .16, .018, .050, '#ffe2ac', 'glow');
-  box(rangeX, 2.117, innerBack + .428, .73, .077, .499, '#78736a');
-  box(rangeX, 2.079, innerBack + .596, .55, .013, .049, '#ebcc9d', 'glow');
+  cabinetRun(furniture.kitchen, true);
+  cabinetRun(furniture.kitchenSide, false);
 
   const island = furniture.island;
-  cabinetBase(island.x, island.z, island.w, island.d);
-  const iz = island.z + island.d / 2;
-  for (let i = -1; i <= 1; i++) door(island.x + i * .751, .578, iz - .042, .725, .824, i ? cabinet : paper, .873);
-  box(island.x, counterY, island.z, island.w, .135, island.d, paper);
-  box(island.x, 1.055, iz - .01, island.w, .035, .022, softStone, 'trim');
-  const islandEnd = island.x + island.w / 2;
-  box(islandEnd - .027, .577, island.z - .028, .052, .849, island.d - .125, '#d8ccba');
-  box(islandEnd - .001, .572, island.z - .027, .010, .718, 1.095, oak, 'trim');
-  for (let i = -6; i <= 6; i++) box(islandEnd + .004, .572, island.z - .027 + i * .081, .012, .702, .017, '#af845f', 'trim');
-  box(island.x + .31, 1.194, island.z - .23, .464, .047, .330, '#b7865d', 'soft', -.15);
-  box(island.x + .31, 1.215, island.z - .23, .375, .009, .252, '#cb9d70', 'trim', -.15);
+  box(island.x, .078, island.z, island.w - .22, .155, island.d - .20, '#554740', 'soft');
+  box(island.x, .574, island.z, island.w - .12, .914, island.d - .12, paper, 'soft');
+  box(island.x, 1.058, island.z, island.w, .138, island.d, '#8e6344', 'soft');
+  box(island.x, 1.123, island.z, island.w - .042, .023, island.d - .034, '#b0835e', 'soft');
+  const hobX = island.x + .39, hobZ = island.z - .09;
+  box(hobX, 1.142, hobZ, .97, .024, .67, '#292b2b', 'soft');
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = hobX + sx * .215, z = hobZ + sz * .15;
+    box(x, 1.157, z, .265, .010, .247, '#676764', 'trim');
+    box(x, 1.166, z, .225, .010, .207, '#343636', 'soft');
+  }
+  box(hobX + .36, 1.161, hobZ + .268, .073, .012, .035, '#bc856e', 'trim');
+  box(hobX, 2.73, hobZ, 1.01, .235, .62, '#e8e1d4', 'soft');
+  box(hobX, 2.583, hobZ, .85, .061, .501, '#a39d92', 'trim');
+  box(hobX, 2.55, hobZ, .59, .018, .075, '#ffdead', 'glow');
+  box(hobX, 2.98, hobZ, .49, .393, .365, '#dbd3c6', 'soft');
 
   function plant(x, y, z, size, height, potColor) {
     const pot = size * .82, potH = size * .79;
@@ -289,24 +308,42 @@ export function makeRoom() {
   box(shelf.x - .04, .565, shelf.z + .015, .552, .077, .424, '#ac8a65', 'soft');
   for (let i = -4; i <= 4; i++) box(shelf.x - .04 + i * .053, .435, shelf.z + .214, .021, .171, .013, '#ba9973', 'trim');
 
-  // One blue guitar, hung above the floor so it does not occupy a navigation tile.
-  const guitarX = innerLeft + .133, guitarZ = 2.98;
-  box(guitarX - .107, 2.69, guitarZ, .067, .17, .21, walnut);
-  box(guitarX, 1.597, guitarZ, .202, .31, .525, '#2e5570', 'soft');
-  box(guitarX, 1.810, guitarZ - .03, .199, .309, .337, '#3d7092', 'soft');
-  box(guitarX + .001, 1.94, guitarZ - .137, .188, .211, .165, '#487e9e', 'soft');
-  box(guitarX + .107, 1.689, guitarZ + .055, .026, .229, .178, '#e3d9c7', 'soft');
-  box(guitarX + .069, 2.218, guitarZ - .035, .097, .686, .097, '#755440');
-  box(guitarX + .118, 2.207, guitarZ - .035, .026, .67, .092, '#504036');
-  box(guitarX + .059, 2.638, guitarZ - .017, .106, .201, .143, '#b4895d', 'soft');
-  box(guitarX + .124, 1.614, guitarZ - .035, .032, .047, .126, '#959e98');
-  for (let i = 0; i < 8; i++) box(guitarX + .133, 1.936 + i * .064, guitarZ - .035, .006, .009, .099, '#b4a38c', 'trim');
-  for (let i = -1; i <= 1; i++) {
-    box(guitarX + .139, 2.105, guitarZ - .035 + i * .024, .006, .981, .005, '#d0c3ab', 'trim');
-    box(guitarX + .065, 2.572 + (i + 1) * .066, guitarZ + .071, .047, .032, .045, '#dad1bf', 'trim');
+  const chair = furniture.entrySeat;
+  for (const x of [-.26, .26]) for (const z of [-.29, .29]) {
+    box(chair.x + x, .085, chair.z + z, .105, .17, .11, '#7f624d');
   }
+  box(chair.x, .328, chair.z, chair.w - .05, .39, chair.d - .10, '#7e9496', 'soft');
+  box(chair.x + .04, .55, chair.z, chair.w - .16, .17, chair.d - .155, '#9aaca9', 'soft');
+  box(chair.x - .27, .73, chair.z, .19, .65, .86, '#90a7a5', 'soft');
+  box(chair.x + .09, .78, chair.z + .20, .176, .36, .34, '#d7cfbf', 'soft', 0, -.13, -.22);
 
-  const tank = furniture.aquarium;
+  const niche = furniture.nookCabinet;
+  box(niche.x, .43, niche.z, niche.w - .05, .82, niche.d - .11, '#635047');
+  box(niche.x, .88, niche.z, niche.w, .08, niche.d, '#9d7355', 'soft');
+  for (const y of [.075, .432]) box(niche.x, y, niche.z, niche.w - .015, .048, niche.d, walnut, 'trim');
+  for (let i = 0; i < 10; i++) {
+    box(niche.x - .26, .61 + (i % 3) * .014, niche.z - .26 + i * .058,
+      .10, .271 + (i % 3) * .028, .040, ['#a29479', '#4b4d46', '#8e7258', '#777b6c'][i % 4], 'trim');
+  }
+  plant(niche.x + .05, .92, niche.z - .13, .32, .49, '#c2a184');
+
+  // The guitar leans in the niche beside the projection wall.
+  const { x: guitarX, z: guitarZ } = furniture.guitar;
+  box(guitarX, .33, guitarZ, .145, .35, .375, '#2e5570', 'soft');
+  box(guitarX, .51, guitarZ - .025, .145, .271, .252, '#3d7092', 'soft');
+  box(guitarX - .079, .377, guitarZ + .029, .028, .211, .143, '#e3d9c7', 'soft');
+  box(guitarX + .078, .755, guitarZ - .034, .066, .568, .072, '#755440', 'trim', 0, 0, -.17);
+  box(guitarX + .104, 1.054, guitarZ - .018, .092, .16, .118, '#b4895d', 'soft', 0, 0, -.17);
+  box(guitarX - .088, .293, guitarZ - .013, .018, .043, .115, '#929896', 'trim');
+
+  // Keep the planted tank geometry in its model coordinates; the room uses a
+  // smaller standing tank and the same mapping for its glass, fish and bubbles.
+  const aquarium = furniture.aquarium;
+  const tank = { ...aquarium, w: 2.08, d: 1.04 };
+  const tankSize = new THREE.Vector3(aquarium.w / tank.w, .83, aquarium.d / tank.d);
+  const tankOrigin = new THREE.Vector3(tank.x * (1 - tankSize.x), 0, tank.z * (1 - tankSize.z));
+  const tankTransform = new THREE.Matrix4().makeScale(...tankSize).setPosition(tankOrigin);
+  const tankBatchStart = Object.fromEntries(Object.entries(batches).map(([kind, entries]) => [kind, entries.length]));
   const tx = tank.x, tz = tank.z, waterBottom = 1.125, waterTop = 2.17;
   box(tx, .066, tz, tank.w - .15, .132, tank.d - .115, ink);
   box(tx, .583, tz - .011, tank.w - .062, .925, tank.d - .054, '#3a3b3b');
@@ -347,6 +384,13 @@ export function makeRoom() {
     box(tx + s * (tank.w / 2 - .025), 1.636, tz - tank.d / 2 + .026, .033, 1.037, .032, '#548985', 'trim');
   }
   box(tx, 2.128, tz + .487, tank.w - .07, .023, .016, '#aed5bf', 'glow');
+  for (const [kind, entries] of Object.entries(batches)) {
+    for (let i = tankBatchStart[kind]; i < entries.length; i++) entries[i][0].premultiply(tankTransform);
+  }
+  const tankContents = new THREE.Group();
+  tankContents.position.copy(tankOrigin);
+  tankContents.scale.copy(tankSize);
+  root.add(tankContents);
   const finishes = {
     solid: [cube, own(new THREE.MeshStandardMaterial({ roughness: .86 })), true],
     trim: [cube, own(new THREE.MeshStandardMaterial({ roughness: .84 })), false],
@@ -375,7 +419,7 @@ export function makeRoom() {
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
     mesh.renderOrder = order;
-    root.add(mesh);
+    tankContents.add(mesh);
   }
   tankPart(glassMaterial, tx, 1.633, tz + .497, tank.w - .052, 1.052, .012, 2);
   tankPart(glassMaterial, tx + tank.w / 2 - .025, 1.633, tz, .012, 1.052, tank.d - .06, 2);
@@ -383,11 +427,11 @@ export function makeRoom() {
   tankPart(waterMaterial, tx, 2.131, tz - .041, tank.w - .068, .014, tank.d - .119, 3);
   tankPart(lampMaterial, tx, 2.148, tz + .377, tank.w - .15, .029, .051);
   tankPart(lampMaterial, tx, 2.148, tz - .408, tank.w - .15, .029, .051);
-  const tankLight = new THREE.PointLight('#55efbf', 0, 3.5, 2);
-  tankLight.position.set(tx, 2.03, tz + .33);
+  const tankLight = new THREE.PointLight('#55efbf', 0, 3.2, 2);
+  tankLight.position.set(tx, 2.03, tz + .33).applyMatrix4(tankTransform);
   root.add(tankLight);
   const windowLight = new THREE.PointLight('#fff0ce', 2.25, 4.1, 2);
-  windowLight.position.set(innerLeft + .25, 2.42, windowZ);
+  windowLight.position.set(windowX, 2.25, windowZ + .53);
   root.add(windowLight);
 
   // Pixel bodies stay opaque beneath the glass; a single dynamic batch draws the school.
@@ -420,7 +464,7 @@ export function makeRoom() {
   for (let i = 0; i < fish.length; i++) for (let j = 0; j < fishParts.length; j++) {
     swimmers.setColorAt(i * fishParts.length + j, tint.set(fish[i].colors[fishParts[j][6]]));
   }
-  root.add(swimmers);
+  tankContents.add(swimmers);
 
   const bubbleMaterial = own(new THREE.MeshBasicMaterial({ color: '#dbfff2', transparent: true, opacity: .67, depthWrite: false }));
   const bubbles = own(new THREE.InstancedMesh(cube, bubbleMaterial, 16));
@@ -434,7 +478,7 @@ export function makeRoom() {
     rate: .21 + random() * .31,
     phase: random(),
   }));
-  root.add(bubbles);
+  tankContents.add(bubbles);
 
   const partMatrix = new THREE.Matrix4();
   let lastTime, swimTime = 0, inspectUntil = 0, inspectTimer;

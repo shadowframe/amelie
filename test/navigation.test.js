@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeNavigation } from '../src/navigation.js';
-import { furniture, roomBounds, roomSpawn } from '../src/room-layout.js';
+import { furniture, roomBounds, roomObstacles, roomPlan, roomSpawn } from '../src/room-layout.js';
 
 const radius = .28;
-const footprints = Object.entries(furniture);
-const navigation = makeNavigation(roomBounds, Object.values(furniture));
+const navigation = makeNavigation(roomBounds, roomObstacles);
 const west = box => box.x - box.w / 2 - radius;
 const east = box => box.x + box.w / 2 + radius;
 const north = box => box.z - box.d / 2 - radius;
@@ -18,8 +17,8 @@ function near(actual, expected) {
 function clear({ x, z }) {
   assert.ok(x >= roomBounds.minX + radius && x <= roomBounds.maxX - radius, `x outside room: ${x}`);
   assert.ok(z >= roomBounds.minZ + radius && z <= roomBounds.maxZ - radius, `z outside room: ${z}`);
-  for (const [name, box] of footprints) {
-    assert.ok(x <= west(box) || x >= east(box) || z <= north(box) || z >= south(box), `inside ${name} at ${x}, ${z}`);
+  for (const box of roomObstacles) {
+    assert.ok(x <= west(box) || x >= east(box) || z <= north(box) || z >= south(box), `inside an obstacle at ${x}, ${z}`);
   }
 }
 
@@ -37,47 +36,57 @@ function clearsRoute(start, route) {
   }
 }
 
-test('routes around the connected table and sectional to the other side', () => {
-  const start = { x: -3, z: 2.55 };
-  const target = { x: -3.35, z: -2.55 };
+test('routes around the sectional and coffee table toward the balcony', () => {
+  const start = { x: -1.60, z: 1.55 };
+  const target = { x: -1.55, z: -3.25 };
   const route = navigation.route(start, target);
   assert.deepEqual(route.at(-1), target);
   assert.ok(route.some(point => point.x >= east(furniture.table)));
   clearsRoute(start, route);
 });
 
-test('snaps furniture clicks to the nearest exposed side, including at the wall', () => {
-  const tableClick = { x: -2.34, z: furniture.table.z };
-  const tableStart = { x: -.4, z: tableClick.z };
+test('snaps furniture clicks to the nearest exposed side', () => {
+  const tableClick = { x: furniture.table.x, z: furniture.table.z };
+  const tableStart = { x: .79, z: tableClick.z };
   const tableRoute = navigation.route(tableStart, tableClick);
   near(tableRoute.at(-1).x, east(furniture.table));
   near(tableRoute.at(-1).z, tableClick.z);
   clearsRoute(tableStart, tableRoute);
 
-  const overlapRoute = navigation.route(roomSpawn, { x: -2.0, z: .88 });
-  near(overlapRoute.at(-1).x, east(furniture.chaise));
-  near(overlapRoute.at(-1).z, south(furniture.table));
-  clearsRoute(roomSpawn, overlapRoute);
-
-  const aquariumRoute = navigation.route(roomSpawn, { x: furniture.aquarium.x, z: roomBounds.minZ });
+  const aquariumRoute = navigation.route(roomSpawn, { x: furniture.aquarium.x, z: furniture.aquarium.z });
   near(aquariumRoute.at(-1).x, furniture.aquarium.x);
   near(aquariumRoute.at(-1).z, south(furniture.aquarium));
   clearsRoute(roomSpawn, aquariumRoute);
 });
 
-test('clamps a click beyond the room and routes clear of wall-bound furniture', () => {
-  const target = { x: 100, z: furniture.plantShelf.z };
-  const route = navigation.route(roomSpawn, target);
-  const destination = route.at(-1);
-  near(destination.x, roomBounds.maxX - radius);
-  near(Math.abs(destination.z - target.z), furniture.plantShelf.d / 2 + radius);
-  clearsRoute(roomSpawn, route);
+test('finds a route from the kitchen aisle around the divider into the hall', () => {
+  const kitchenAisle = { x: 4.66, z: 5.48 };
+  const hall = { x: -4.77, z: -2.14 };
+  const route = navigation.route(kitchenAisle, hall);
+  assert.deepEqual(route.at(-1), hall);
+  assert.ok(route.length > 1);
+  clearsRoute(kitchenAisle, route);
+});
+
+test('snaps clicks outside the cutaway floor to its front or screen-side edge', () => {
+  const outside = { x: -.20, z: 100 };
+  const frontRoute = navigation.route(roomSpawn, outside);
+  const destination = frontRoute.at(-1);
+  near(destination.x, outside.x);
+  near(destination.z, roomBounds.maxZ - radius);
+  clearsRoute(roomSpawn, frontRoute);
   assert.deepEqual(navigation.route(destination, destination), []);
+
+  const cutout = { x: 4.18, z: -.9 };
+  const cutoutRoute = navigation.route(roomSpawn, cutout);
+  near(cutoutRoute.at(-1).x, roomPlan.screenX - radius);
+  near(cutoutRoute.at(-1).z, cutout.z);
+  clearsRoute(roomSpawn, cutoutRoute);
 });
 
 test('sweeps cardinal keyboard movement without tunneling, even when output aliases target', () => {
-  const start = { x: -.8, z: furniture.table.z };
-  for (const x of [-2.2, -20]) {
+  const start = { x: .59, z: furniture.table.z };
+  for (const x of [furniture.table.x, -20]) {
     const target = { x, z: start.z };
     navigation.slide(start, target, target);
     near(target.x, east(furniture.table));
@@ -87,28 +96,23 @@ test('sweeps cardinal keyboard movement without tunneling, even when output alia
     near(target.x, east(furniture.table));
     assert.equal(target.z, start.z);
   }
-  const approach = { x: furniture.table.x, z: -2.5 };
+  const approach = { x: furniture.table.x, z: -3.20 };
   navigation.slide(approach, { x: approach.x, z: 3 }, approach);
   assert.equal(approach.x, furniture.table.x);
   near(approach.z, north(furniture.table));
   clear(approach);
 });
 
-test('keeps tangential keyboard movement and sweeps it against the next obstacle', () => {
-  const start = { x: -.8, z: .5 };
-  const target = { x: -2, z: -1 };
+test('slides along the coffee table and stops at the front floor edge', () => {
+  const start = { x: .86, z: -1.22 };
+  const target = { x: -1.1, z: -2.15 };
   const out = navigation.slide(start, target, {});
   near(out.x, east(furniture.table));
   assert.equal(out.z, target.z);
   clear(out);
 
-  navigation.slide(start, { x: -12, z: -15 }, out);
-  near(out.x, east(furniture.table));
-  near(out.z, south(furniture.console));
-  clear(out);
-
-  navigation.slide(roomSpawn, { x: 3, z: 20 }, out);
-  assert.equal(out.x, 3);
+  navigation.slide(roomSpawn, { x: -.45, z: 20 }, out);
+  assert.equal(out.x, -.45);
   near(out.z, roomBounds.maxZ - radius);
   clear(out);
 });

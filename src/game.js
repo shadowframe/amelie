@@ -5,7 +5,7 @@ import { makeWorld } from './world.js';
 import { clampPoint, move } from './movement.js';
 import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
-import { aquariumPoint, furniture, roomBounds, roomSpawn, roomTheme } from './room-layout.js';
+import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, roomTheme } from './room-layout.js';
 import { bounds, rune, runeReach, spawn } from './variants.js';
 
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
@@ -27,7 +27,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
   const offset = new THREE.Vector3(5.5, 8.4, 12.1);
   const right = new THREE.Vector3(offset.z, 0, -offset.x).normalize();
   const forward = new THREE.Vector3(-offset.x, 0, -offset.z).normalize();
-  const indoorNavigation = makeNavigation(roomBounds, Object.values(furniture));
+  const indoorNavigation = makeNavigation(roomBounds, roomObstacles);
   const target = new THREE.Vector3();
   const runePoint = { ...rune, reach: runeReach };
   const sun = new THREE.DirectionalLight();
@@ -84,7 +84,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     if (!width || !height) return;
     aspect = width / height;
     const narrow = aspect < 1.15;
-    const span = indoor ? (narrow ? 13.2 : 11.6) : (narrow ? 11.3 : 10.65);
+    const span = indoor ? (narrow ? 15.1 : 12.45) : (narrow ? 11.3 : 10.65);
     camera.left = -span * aspect / 2;
     camera.right = -camera.left;
     camera.top = span / 2;
@@ -99,7 +99,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     const pos = character.root.position;
     const lateral = aspect < 1.15 ? .74 : indoor ? .18 : .40;
     const x = pos.x * lateral;
-    const z = (pos.z - start.z) * (indoor && aspect >= 1.15 ? .19 : .43) - .45;
+    const z = (pos.z - start.z) * (indoor && aspect >= 1.15 ? .16 : .43) + (indoor ? .23 : -.45);
     target.set(dt ? THREE.MathUtils.damp(target.x, x, 4.3, dt) : x, indoor ? .97 : .36, dt ? THREE.MathUtils.damp(target.z, z, 4.3, dt) : z);
     camera.position.copy(offset).add(target);
     camera.lookAt(target);
@@ -134,7 +134,7 @@ export function makeGame(viewport, lootLayer, { onProximity, onPickup }) {
     playBounds = indoor ? roomBounds : bounds;
     start = indoor ? roomSpawn : spawn;
     actionPoint = indoor ? aquariumPoint : runePoint;
-    offset.set(indoor ? 7.6 : 5.5, indoor ? 9.0 : 8.4, indoor ? 14 : 12.1);
+    offset.set(indoor ? -5.15 : 5.5, indoor ? 11.9 : 8.4, indoor ? 17.9 : 12.1);
     right.set(offset.z, 0, -offset.x).normalize();
     forward.set(-offset.x, 0, -offset.z).normalize();
     const theme = indoor ? roomTheme : variant;

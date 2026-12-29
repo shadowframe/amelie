@@ -18,4 +18,4 @@ Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test
 
 Fundstücke, Ausrüstung, Look, Schauplatz und Magie bleiben im Browser gespeichert. Beim Wechsel des Schauplatzes startet Amelie wieder am Startpunkt. Im Wohnzimmer bleibt sie beim Wechsel des Looks an ihrem Platz.
 
-Das Wohnzimmer ist mit Voxel-Modellen nach privaten Vorlagen gestaltet. Die Originalfotos aus `temp/` sind nicht Teil des Projekts oder des Builds.
+Das Wohnzimmer folgt den privaten Panoramen: Sofa und Leinwand stehen sich gegenüber, das Aquarium steht neben der Balkontür und Küche und Flur schließen seitlich an. Einzelne Gegenstände wie die abgestellten Solarmodule wurden weggelassen. Die Originalfotos aus `temp/` sind nicht Teil des Projekts oder des Builds.
