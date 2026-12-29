@@ -1,18 +1,25 @@
 # Amelie · Der erste Funke
 
-Ein spielbares Three.js-Voxel-RPG mit drei Looks und drei dazugehörigen Welten: Wiesenlicht (Sonnenlichtung), Nebelpfad (Flüsterhain) und Sternenwacht (Mondterrassen).
+Ein spielbares Three.js-Voxel-RPG mit zwei Schauplätzen: dem Funkenwald und Amelies Wohnzimmer.
+
+Ausführliche Hinweise zu Installation, Architektur, Tests, GitHub Pages und OMP stehen in der [Entwicklungsdokumentation](doc/README.md).
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test` prüft Bewegung und Inventar, `npm run build` erstellt die statische Version in `dist/`.
+Die von Vite ausgegebene Adresse in einem Browser mit WebGL 2 öffnen. `npm test` prüft Bewegung, Wege um Möbel und Inventar; `npm run build` erstellt die statische Version in `dist/`.
 
-- **WASD:** Gehen und in die jeweilige Bewegungsrichtung drehen. **Shift + WASD:** Rennen.
+- **Schauplatz:** Im Spielmenü (Schaltfläche im Spielfeld, **M** oder Joypad-Menütaste) zwischen Funkenwald und Wohnzimmer wechseln. Im Zimmer führen Klicks und Berührungen Amelie um Möbel herum.
+- **WASD:** Gehen und in die jeweilige Bewegungsrichtung drehen. **Shift + WASD:** Rennen. **M:** Spielmenü; **Esc** schließt es.
 - **Touch oder Maus:** Tippen oder klicken, um zum Zielfeld zu gehen. Gedrückt halten, um nach kurzer Zeit zu rennen. Beim Loslassen geht Amelie zum gewählten Ziel weiter.
 - **Fundstücke:** Schwebende Gegenstände mit Leuchtring, Funken und Namensschild lassen sich einsammeln. Geh zu ihnen oder tippe das Namensschild an. Amelie hebt sie in der Nähe automatisch auf.
 - **Inventar (I):** Gefundene Stiefel, Umhänge, Broschen und der Haselstab lassen sich an- und ablegen. Pro Platz passt ein Gegenstand; beim Wechsel bleibt der alte im Rucksack.
-- **Quest:** Zum leuchtenden Stein gehen und ihn mit **E** oder der Aktionstaste im Spielfeld untersuchen. Danach den Haselstab im Inventar anlegen und mit der **Leertaste** oder der Aktionstaste zaubern.
+- **Joypad (Standardbelegung):** Linker Stick oder Steuerkreuz bewegt Amelie; **L3** lässt sie rennen. Die Menütaste (**Start / Menü**) öffnet und schließt das Spielmenü. Darin navigiert Steuerkreuz/Stick, **A / ×** wählt und **B / ○** schließt. Im Inventar schließt **Start / Menü** das Fenster.
+- **Interagieren:** Mit **E** oder der Aktionstaste den Runenstein im Wald untersuchen, im Wohnzimmer die Fische beobachten oder am Couchtisch den Game Boy öffnen. Das Game-Boy-Schild führt Amelie direkt zum Gerät. Der Runenstein gibt Amelie den Haselstab. Mit angelegtem Stab zaubert sie per **Leertaste**.
+- **Tetris:** Auf dem Game Boy mit **Start** beginnen. Pfeiltasten bewegen und drehen die Steine; **Leertaste** lässt sie sofort fallen. Alternativ die Bildschirmtasten benutzen. **Esc** schließt den Game Boy.
 
-Fundstücke, angelegte Ausrüstung, Look und Magie bleiben im Browser gespeichert. Beim Wechsel der Welt startet Amelie wieder am Startpunkt.
+Fundstücke, Ausrüstung, Schauplatz und Magie bleiben im Browser gespeichert. Neue Spielstände verwenden Wiesenlicht als Standardlook; bereits gespeicherte Spielstände behalten ihre bisherige Figur. Beim Wechsel des Schauplatzes startet Amelie wieder am Startpunkt.
+
+Das Wohnzimmer folgt den privaten Panoramen: Sofa und Leinwand stehen sich gegenüber, das Aquarium steht neben der Balkontür und Küche und Flur schließen seitlich an. Einzelne Gegenstände wie die abgestellten Solarmodule wurden weggelassen. Die Originalfotos aus `temp/` sind nicht Teil des Projekts oder des Builds.

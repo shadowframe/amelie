@@ -5,8 +5,8 @@ import { bounds, spawn } from '../src/variants.js';
 
 const right = { x: .8, z: -.6 };
 const forward = { x: -.6, z: -.8 };
-const run = ({ position = spawn, keys = [], travel = null, now = 0, dt = .1 } = {}) =>
-  move(position, new Set(keys), travel, now, dt, right, forward, bounds);
+const run = ({ position = spawn, keys = [], travel = null, now = 0, dt = .1, controller = null } = {}) =>
+  move(position, new Set(keys), travel, now, dt, right, forward, bounds, controller);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
 test('WASD moves in screen directions and S and D turn Amelie along their respective headings', () => {
@@ -29,6 +29,23 @@ test('Shift doubles speed without giving diagonals a speed advantage', () => {
   assert.equal(run({ keys: ['ShiftLeft'] }).speed, 0);
 });
 
+test('the analog stick moves screen-relative and scales walking speed with deflection', () => {
+  const half = run({ controller: { x: 0, y: .5 } });
+  close(half.x, spawn.x + forward.x * .13);
+  close(half.z, spawn.z + forward.z * .13);
+  close(half.speed, 1.3);
+  const full = run({ controller: { x: 0, y: 1 } });
+  close(full.x, run({ keys: ['KeyW'] }).x);
+  close(full.z, run({ keys: ['KeyW'] }).z);
+});
+
+test('gamepad diagonals stay speed-capped and L3 doubles movement speed', () => {
+  close(run({ controller: { x: 1, y: 1 } }).speed, 2.6);
+  close(run({ controller: { x: 0, y: 1, running: true } }).speed, 5.2);
+  const interrupted = run({ travel: { x: .1, z: -2, heldSince: null }, controller: { x: 1 } });
+  assert.equal(interrupted.clearTravel, true);
+});
+
 test('tap walks to the destination and clears it without overshoot', () => {
   const travel = { x: .1, z: -2, heldSince: null };
   let position = spawn;
@@ -38,6 +55,14 @@ test('tap walks to the destination and clears it without overshoot', () => {
   }
   close(position.z, travel.z);
   assert.ok(position.clearTravel);
+});
+
+test('a short final segment reaches the precise waypoint, even during a held touch', () => {
+  const travel = { x: spawn.x + .028, z: spawn.z - .014, heldSince: 0 };
+  const reached = run({ travel, now: HOLD_MS });
+  assert.equal(reached.x, travel.x);
+  assert.equal(reached.z, travel.z);
+  assert.equal(reached.clearTravel, false);
 });
 
 test('a held touch starts running at the threshold and release resumes walking', () => {

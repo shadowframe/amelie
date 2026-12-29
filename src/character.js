@@ -25,19 +25,24 @@ export function makeCharacter(outfit) {
   }
   const skin = '#ebb089';
   const warmSkin = '#d99370';
-  const hairShadow = new THREE.Color(outfit.hair).multiplyScalar(0.66);
+  const hairColor = new THREE.Color(outfit.hair);
+  const hairShadow = hairColor.clone().multiplyScalar(0.66);
+  const hairMid = hairColor.clone().lerp(new THREE.Color(outfit.light), .18);
+  const hairHighlight = hairColor.clone().lerp(new THREE.Color(outfit.light), .32);
   const top = pivot(body, 0, 1.24, 0);
   voxel(top, 0, 0.28, 0, .66, .64, .62, skin);
   voxel(top, 0, -.048, 0, .24, .20, .23, warmSkin);
   voxel(top, 0, .36, -.31, .76, .68, .18, hairShadow);
   voxel(top, 0, .635, -.012, .75, .19, .68, outfit.hair);
-  voxel(top, -.055, .695, -.065, .57, .08, .50, outfit.light);
+  const crownStrand = voxel(top, -.14, .739, -.08, .34, .018, .055, hairMid);
+  crownStrand.rotation.y = -.28;
   for (const sign of [-1, 1]) {
     voxel(top, sign * .344, .38, .008, .135, .57, .62, outfit.hair);
-    voxel(top, sign * .392, .15, .16, .15, .63, .28, sign === 1 ? outfit.light : outfit.hair);
+    voxel(top, sign * .392, .15, .16, .15, .63, .28, sign === 1 ? hairMid : outfit.hair);
     voxel(top, sign * .36, .12, -.18, .16, .72, .37, hairShadow);
     voxel(top, sign * .412, .01, .22, .10, .35, .19, outfit.hair);
-    voxel(top, sign * .385, .25, .31, .068, .29, .045, outfit.light);
+    voxel(top, sign * .385, .35, .326, .035, .13, .024, hairHighlight);
+    voxel(top, sign * .383, .17, .326, .032, .10, .022, hairMid);
     voxel(top, sign * .161, .301, .315, .087, .069, .026, '#44352e');
     voxel(top, sign * .152, .32, .33, .023, .022, .01, '#fff1cb');
     voxel(top, sign * .23, .219, .316, .076, .036, .018, '#da8a77');
@@ -46,9 +51,10 @@ export function makeCharacter(outfit) {
   voxel(top, -.177, .544, .326, .354, .17, .086, outfit.hair);
   voxel(top, -.256, .482, .329, .15, .09, .086, outfit.hair);
   voxel(top, -.308, .415, .326, .092, .081, .085, outfit.hair);
-  voxel(top, -.125, .605, .362, .284, .032, .027, outfit.light);
+  voxel(top, -.15, .605, .372, .20, .022, .018, hairHighlight);
+  voxel(top, -.23, .55, .379, .026, .075, .018, hairMid);
   voxel(top, .185, .569, .32, .266, .11, .069, outfit.hair);
-  voxel(top, .284, .502, .326, .128, .06, .066, outfit.light);
+  voxel(top, .273, .512, .342, .062, .032, .025, hairMid);
   voxel(top, 0, .242, .331, .068, .058, .05, '#e99f7c');
   voxel(top, 0, .145, .317, .117, .026, .016, '#98544a');
   voxel(top, 0, .154, .328, .071, .014, .012, '#fff0d6');

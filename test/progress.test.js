@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import { collectItem, discoverMagic, restoreProgress, saveProgress, toggleEquipment } from '../src/progress.js';
 import { dropsByWorld, pickupAt, pickupRadius } from '../src/items.js';
 import { bounds, spawn } from '../src/variants.js';
+import { aquariumPoint, roomBounds, roomObstacles, roomSpawn, tabletopGameBoy } from '../src/room-layout.js';
+import { makeNavigation } from '../src/navigation.js';
 
 test('nearby, reachable loot can be collected once and does not apply itself as equipment', () => {
   const progress = restoreProgress(null);
-  for (const drops of Object.values(dropsByWorld)) {
-    assert.equal(pickupAt(spawn, drops), null);
+  for (const [location, drops] of Object.entries(dropsByWorld)) {
+    assert.equal(pickupAt(location === 'room' ? roomSpawn : spawn, drops), null);
+    const { minX, maxX, minZ, maxZ } = location === 'room' ? roomBounds : bounds;
     for (const drop of drops) {
-      assert.ok(drop.x >= bounds.minX && drop.x <= bounds.maxX && drop.z >= bounds.minZ && drop.z <= bounds.maxZ);
+      assert.ok(drop.x >= minX && drop.x <= maxX && drop.z >= minZ && drop.z <= maxZ);
       assert.equal(pickupAt({ x: drop.x + pickupRadius + .01, z: drop.z }, drops), null);
       assert.equal(pickupAt({ x: drop.x + pickupRadius - .01, z: drop.z }, drops)?.id, drop.id);
       assert.ok(collectItem(progress, drop.id));
@@ -17,6 +20,17 @@ test('nearby, reachable loot can be collected once and does not apply itself as 
     }
   }
   assert.deepEqual(progress.equipped, { hand: null, back: null, feet: null, accessory: null });
+});
+
+test('the room pickups, aquarium and Game Boy can be reached from the entry', () => {
+  const nav = makeNavigation(roomBounds, roomObstacles);
+  const [aquaPin, shoes] = dropsByWorld.room;
+  for (const target of [aquaPin, shoes, aquariumPoint, tabletopGameBoy.approach]) {
+    const destination = nav.route(roomSpawn, target).at(-1);
+    assert.ok(destination);
+    assert.ok(Math.hypot(destination.x - target.x, destination.z - target.z) < .1);
+  }
+  assert.ok(Math.hypot(aquaPin.x - aquariumPoint.x, aquaPin.z - aquariumPoint.z) < aquariumPoint.reach);
 });
 
 test('different slots coexist; replacing a piece leaves it in the bag, and either piece can be removed', () => {
