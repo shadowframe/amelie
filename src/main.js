@@ -19,7 +19,9 @@ try { stored = JSON.parse(localStorage.getItem(storageKey)); } catch { stored = 
 const saveSlots = restoreSaveSlots(stored);
 const saved = readSaveSlot(saveSlots, saveSlots.activeSlot);
 let selected = variants.find((variant) => variant.id === saved?.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
-let level = saved ? saved.level === 'room' ? 'room' : saved.level === 'intro' ? 'intro' : 'forest' : 'intro';
+const levelNames = Object.freeze({ intro: 'Amelies Kinderzimmer', room: "Jan's Wohnzimmer", forest: 'Funkenwald', flurstrasse: 'Flurstraße' });
+const normalizeLevel = (value) => Object.hasOwn(levelNames, value) ? value : 'forest';
+let level = saved ? normalizeLevel(saved.level) : 'intro';
 const progress = restoreProgress(saved);
 let nearAction = null;
 let notice = null;
@@ -68,6 +70,7 @@ const levelButtons = document.querySelectorAll('.level-option');
 const levelDescription = get('level-description');
 const forestDescription = levelDescription.textContent;
 const roomDescription = "Erkunde Jan's Wohnzimmer, beobachte die Fische und entdecke, was zwischen Sofa und Aquarium funkelt.";
+const flurstrasseDescription = 'Jan ist verschwunden. Untersuche seine Adresse Flurstraße 11 und öffne die zweite, hellorange Garage.';
 const introDescription = 'Amelie hört ein Märchen und macht sich im Traum auf den Weg zu Jan.';
 const bedroomStory = [
   { kind: 'sound', speaker: 'Toniebox · Geräusch', text: '♪ Eine sanfte Schlafliedmelodie klingt aus der Toniebox. ♪' },
@@ -128,7 +131,7 @@ function refreshSaveSlots() {
       row.querySelector('[data-slot-summary]').textContent = 'Noch kein Spielstand';
       continue;
     }
-    const scene = savedGame.level === 'room' ? "Jan's Wohnzimmer" : savedGame.level === 'intro' ? 'Amelies Kinderzimmer' : 'Funkenwald';
+    const scene = levelNames[savedGame.level] ?? 'Funkenwald';
     const finds = Array.isArray(savedGame.items) ? savedGame.items.length : 0;
     const savedAt = Number.isFinite(entry.savedAt)
       ? new Date(entry.savedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
@@ -147,13 +150,17 @@ function refreshQuest() {
   const { discovered, equipped } = progress;
   const intro = level === 'intro';
   const indoor = level === 'room';
+  const street = level === 'flurstrasse';
   const canCast = equipped.hand === 'firstWand';
   const playingNearby = nearAction === 'handheld';
+  const garageNearby = street && nearAction === 'garage';
+  const motorcycleNearby = street && (nearAction === 'motorcycle' || nearAction === 'motorcycle-mounted');
+  const motorcycleMounted = nearAction === 'motorcycle-mounted';
   const storyActions = { sensor: 'Wand-Sensor untersuchen', laptop: 'Laptop nehmen', dock: 'Laptop anschließen', door: 'Wohnungstür untersuchen' };
   const action = intro ? 'Abendgeschichte anhören' : indoor
     ? playingNearby ? 'Tetris auf dem Game Boy spielen' : nearAction === 'aquarium' ? 'Aquarium beobachten' : storyActions[nearAction] ?? "In Jan's Wohnzimmer interagieren"
-    : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
-  const title = intro ? 'GUTE NACHT, AMELIE' : indoor ? "JAN'S WOHNZIMMER" : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
+    : street ? garageNearby ? 'Garage 2 öffnen oder schließen' : motorcycleNearby ? motorcycleMounted ? 'Vom Motorrad absteigen' : 'Ducati Desert X besteigen' : 'Flurstraße erkunden' : discovered ? 'Einen Funken zaubern' : 'Den Runenstein untersuchen';
+  const title = intro ? 'GUTE NACHT, AMELIE' : indoor ? "JAN'S WOHNZIMMER" : street ? garageNearby ? 'GARAGE 2' : motorcycleNearby ? 'DUCATI DESERT X' : 'FLURSTRASSE' : discovered ? 'MAGIE ENTDECKT' : 'DEIN ERSTES ABENTEUER';
   const roomGoal = progress.story.cutsceneCompleted
     ? 'Finde heraus, wo Jan ist.'
     : progress.story.hasLaptop
@@ -165,18 +172,19 @@ function refreshQuest() {
   const text = intro ? 'Die Toniebox erzählt ein Märchen.' : indoor
     ? (playingNearby ? 'Spiele Tetris am Game Boy mit E.' : nearAction === 'aquarium' ? 'Beobachte die Fische mit E.'
       : storyActions[nearAction] ? `${storyActions[nearAction]} mit E.` : roomGoal)
-    : !discovered
-      ? (nearAction ? 'Untersuche den Stein mit E.' : 'Finde den leuchtenden Stein.')
-      : (canCast ? 'Leertaste: einen Funken zaubern.' : 'Lege den Haselstab im Inventar an.');
+    : street ? garageNearby ? 'E: die hellorange zweite Garage öffnen oder schließen.' : motorcycleNearby ? motorcycleMounted ? 'E: vom Motorrad absteigen.' : 'E: auf die Ducati Desert X steigen.' : 'Finde Jans Haus, Flurstraße 11, und untersuche die zweite Garage.'
+      : !discovered
+        ? (nearAction ? 'Untersuche den Stein mit E.' : 'Finde den leuchtenden Stein.')
+        : (canCast ? 'Leertaste: einen Funken zaubern.' : 'Lege den Haselstab im Inventar an.');
   get('quest-label').textContent = notice?.title ?? title;
   get('quest-text').textContent = notice?.text ?? text;
-  spell.hidden = intro;
+  spell.hidden = intro || (street && !garageNearby && !motorcycleNearby);
   spell.title = action;
   spell.setAttribute('aria-label', action);
-  spell.dataset.ready = String(!intro && (indoor ? Boolean(nearAction) : discovered ? canCast : Boolean(nearAction)));
-  spell.querySelector('kbd').textContent = !indoor && discovered ? '␣' : 'E';
+  spell.dataset.ready = String(!intro && (street ? garageNearby || motorcycleNearby : indoor ? Boolean(nearAction) : discovered ? canCast : Boolean(nearAction)));
+  spell.querySelector('kbd').textContent = !indoor && !street && discovered ? '␣' : 'E';
   const actionIcon = spell.querySelector('[data-icon]');
-  const iconName = intro ? 'spark' : indoor ? playingNearby ? 'gamepad' : nearAction === 'aquarium' ? 'fish' : 'pointer' : 'wand';
+  const iconName = intro ? 'spark' : indoor ? playingNearby ? 'gamepad' : nearAction === 'aquarium' ? 'fish' : 'pointer' : street ? 'pointer' : 'wand';
   if (actionIcon.dataset.icon !== iconName) {
     actionIcon.dataset.icon = iconName;
     actionIcon.innerHTML = icon(iconName);
@@ -189,7 +197,8 @@ function showNotice(text, title) {
   noticeTimer = setTimeout(() => { notice = null; refreshQuest(); }, 2900);
 }
 function activeDrops() {
-  return level === 'intro' ? [] : dropsByWorld[level === 'room' ? 'room' : selected.id];
+  if (level === 'intro' || level === 'flurstrasse') return [];
+  return dropsByWorld[level === 'room' ? 'room' : selected.id];
 }
 function refreshFinds() {
   const drops = activeDrops();
@@ -202,14 +211,15 @@ function selectLevel() {
   notice = null;
   const intro = level === 'intro';
   const indoor = level === 'room';
+  const street = level === 'flurstrasse';
   audio.setScene(intro ? 'bedroom' : indoor ? 'room' : 'forest');
   audio.setDucked(intro);
   stage.classList.toggle('intro-active', intro);
-  get('location-name').textContent = intro ? 'Amelies Kinderzimmer' : indoor ? "Jan's Wohnzimmer" : selected.location;
-  get('caption-name').textContent = intro ? 'Abendgeschichte' : indoor ? 'Bei Jan' : selected.short;
-  get('level-name').textContent = intro ? 'ABENDGESCHICHTE' : indoor ? "JAN'S WOHNZIMMER" : 'FUNKENWALD';
-  get('caption-tip').hidden = intro;
-  levelDescription.textContent = intro ? introDescription : indoor ? roomDescription : forestDescription;
+  get('location-name').textContent = intro ? 'Amelies Kinderzimmer' : indoor ? "Jan's Wohnzimmer" : street ? 'Flurstraße' : selected.location;
+  get('caption-name').textContent = intro ? 'Abendgeschichte' : indoor ? 'Bei Jan' : street ? 'Flurstraße' : selected.short;
+  get('level-name').textContent = intro ? 'ABENDGESCHICHTE' : indoor ? "JAN'S WOHNZIMMER" : street ? 'FLURSTRASSE' : 'FUNKENWALD';
+  get('caption-tip').hidden = intro || street;
+  levelDescription.textContent = intro ? introDescription : indoor ? roomDescription : street ? flurstrasseDescription : forestDescription;
   for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.level === level));
   game?.select(selected, progress.equipped, activeDrops().filter(({ id }) => !progress.owned.has(id)), level);
   if (indoor) game?.setRoomStory(progress.story);
@@ -440,7 +450,7 @@ function loadSaveSlot(index) {
   Object.assign(progress.equipped, restored.equipped);
   Object.assign(progress.story, restored.story);
   selected = variants.find((variant) => variant.id === savedGame.variant) ?? variants.find((variant) => variant.id === DEFAULT_VARIANT_ID);
-  level = savedGame.level === 'room' ? 'room' : savedGame.level === 'intro' ? 'intro' : 'forest';
+  level = normalizeLevel(savedGame.level);
   selectLevel();
   if (level === 'intro') {
     if (gameMenu.open) gameMenu.close();
@@ -456,6 +466,7 @@ for (const button of levelButtons) button.addEventListener('click', () => {
 try {
   game = makeGame(get('viewport'), get('loot-labels'), {
     handheldButton: get('tabletop-game-boy'),
+    cameraToggleButton: get('camera-toggle'),
     onNearbyAction: (near) => { nearAction = near; refreshQuest(); },
     onHandheld: openHandheld,
     onStoryAction: useStoryAction,
@@ -485,6 +496,20 @@ function openHandheld() {
 handheld.addEventListener('close', () => game?.resume());
 function useWorldAction() {
   if (!game || storyCutsceneActive || introFlow.open) return;
+  if (level === 'flurstrasse') {
+    if (nearAction === 'motorcycle' || nearAction === 'motorcycle-mounted') {
+      const mounted = game.toggleFlurstrasseMotorcycle();
+      showNotice(mounted ? 'Amelie sitzt auf der Ducati Desert X.' : 'Amelie steigt von der Ducati Desert X ab.', 'DUCATI DESERT X');
+      return;
+    }
+    if (nearAction !== 'garage') {
+      showNotice('Geh zur Garage oder zur Ducati Desert X.', 'FLURSTRASSE 11');
+      return;
+    }
+    const opened = game.toggleFlurstrasseGarage();
+    showNotice(opened ? 'Das hellorange Rolltor fährt nach oben.' : 'Das Rolltor schließt sich.', opened ? 'GARAGE 2 · OFFEN' : 'GARAGE 2');
+    return;
+  }
   if (level === 'room') {
     if (['sensor', 'laptop', 'dock', 'door'].includes(nearAction)) { useStoryAction(nearAction); return; }
     if (nearAction === 'handheld') { openHandheld(); return; }
@@ -505,6 +530,7 @@ function useWorldAction() {
   castSpell();
 }
 function castSpell() {
+  if (level === 'flurstrasse') return;
   if (progress.equipped.hand !== 'firstWand') { showNotice('Lege zuerst den Haselstab an.'); return; }
   game?.cast(false);
 }
@@ -610,7 +636,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (inventory.open || gameMenu.open) return;
-  if (event.code === 'KeyE' && (level === 'room' || !progress.discovered)) {
+  if (event.code === 'KeyE' && (level === 'room' || level === 'flurstrasse' || !progress.discovered)) {
     event.preventDefault();
     useWorldAction();
   } else if (event.code === 'Space' && progress.discovered && !target.matches?.('button, a')) {

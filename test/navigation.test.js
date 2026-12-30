@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeNavigation } from '../src/navigation.js';
+import { flurstrasseActions, flurstrasseBounds, flurstrasseMotorcycle, flurstrasseMotorcycleAction, flurstrasseObstacles, flurstrasseParkedCar, flurstrasseRoadWidth, flurstrasseSpawn } from '../src/flurstrasse.js';
 import { furniture, roomBounds, roomObstacles, roomPlan, roomSpawn } from '../src/room-layout.js';
 
 const radius = .28;
@@ -135,4 +136,46 @@ test('snaps a click in a disconnected area to the reachable side of the barrier'
   assert.equal(route.length, 1);
   near(route[0].x, -.5 - radius);
   assert.equal(route[0].z, 0);
+});
+test('parked car sits in front of the opposite-side house without overlapping obstacles', () => {
+  const roadEdge = flurstrasseRoadWidth / 2;
+  assert.ok(flurstrasseParkedCar.x < -roadEdge);
+  assert.ok(flurstrasseParkedCar.x + flurstrasseParkedCar.w / 2 < -roadEdge + .02);
+  for (const obstacle of flurstrasseObstacles) {
+    if (obstacle === flurstrasseParkedCar) continue;
+    const separated = Math.abs(flurstrasseParkedCar.x - obstacle.x) >= (flurstrasseParkedCar.w + obstacle.w) / 2
+      || Math.abs(flurstrasseParkedCar.z - obstacle.z) >= (flurstrasseParkedCar.d + obstacle.d) / 2;
+    assert.ok(separated, 'parked car overlaps another scene obstacle');
+  }
+});
+
+test('the Ducati approach is reachable and stays outside the motorcycle footprint', () => {
+  const navigation = makeNavigation(flurstrasseBounds, flurstrasseObstacles);
+  const action = flurstrasseActions.find(({ id }) => id === 'motorcycle');
+  assert.ok(action);
+  assert.ok(flurstrasseObstacles.includes(flurstrasseMotorcycle));
+  assert.ok(Math.hypot(action.x - flurstrasseMotorcycle.x, action.z - flurstrasseMotorcycle.z) < action.reach);
+  const route = navigation.route(flurstrasseSpawn, action);
+  assert.ok(route.length > 0);
+  near(route.at(-1).x, action.x);
+  near(route.at(-1).z, action.z);
+});
+
+test('Flurstraße movement stops at houses and click routes go around them', () => {
+  const navigation = makeNavigation(flurstrasseBounds, flurstrasseObstacles);
+  const stopped = navigation.slide({ x: 3.5, z: 0 }, { x: 12, z: 0 }, {});
+  assert.ok(stopped.x < 4.36);
+  assert.equal(stopped.z, 0);
+
+  const start = { x: 0, z: 0 }, destination = { x: 12, z: 0 };
+  const route = navigation.route(start, destination);
+  assert.ok(route.length > 1);
+  assert.deepEqual(route.at(-1), destination);
+  let previous = start;
+  for (const waypoint of route) {
+    const reached = navigation.slide(previous, waypoint, {});
+    near(reached.x, waypoint.x);
+    near(reached.z, waypoint.z);
+    previous = waypoint;
+  }
 });

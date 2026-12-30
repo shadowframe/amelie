@@ -49,7 +49,7 @@
             </div>
             <div class="stage-bottom">
               <div class="quest" role="status"><span class="quest-icon" data-icon="spark"></span><div><span id="quest-label">DEIN ERSTES ABENTEUER</span><strong id="quest-text">Finde den leuchtenden Stein.</strong></div></div>
-              <div class="stage-actions"><button type="button" class="stage-button inventory-stage-button" id="inventory-open" aria-haspopup="dialog" aria-label="Inventar öffnen" title="Inventar öffnen (I)"><span data-icon="bag"></span><span>Inventar</span><span id="inventory-count" class="inventory-count">0</span><kbd>I</kbd></button><button class="stage-button spell" type="button" id="spell" aria-label="Mit dem Runenstein interagieren" title="Mit dem Runenstein interagieren" data-ready="false"><span data-icon="wand"></span><kbd>E</kbd></button></div>
+              <div class="stage-actions">                <button type="button" class="stage-button camera-stage-button" id="camera-toggle" aria-label="Verfolgeransicht einschalten" title="Verfolgeransicht einschalten (Q / R3)" aria-keyshortcuts="Q" aria-pressed="false" hidden><span data-icon="camera"></span><kbd>Q</kbd></button><button type="button" class="stage-button inventory-stage-button" id="inventory-open" aria-haspopup="dialog" aria-label="Inventar öffnen" title="Inventar öffnen (I)"><span data-icon="bag"></span><span>Inventar</span><span id="inventory-count" class="inventory-count">0</span><kbd>I</kbd></button><button class="stage-button spell" type="button" id="spell" aria-label="Mit dem Runenstein interagieren" title="Mit dem Runenstein interagieren" data-ready="false"><span data-icon="wand"></span><kbd>E</kbd></button></div>
             </div>
             <p class="render-error" id="render-error" hidden>Die 3D-Welt benötigt einen Browser mit aktiviertem WebGL 2.</p>
           </div>
@@ -61,6 +61,8 @@
             <div class="control-row"><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>Laufen & drehen</span></div>
             <div class="control-row"><div class="keys"><kbd>Shift</kbd></div><span>Rennen</span></div>
             <div class="control-row"><span>Joypad</span><span>Linker Stick / Steuerkreuz · L3 rennen</span></div>
+            <div class="control-row"><div class="keys"><kbd>Q</kbd><kbd>R3</kbd></div><span>Kameraansicht wechseln</span></div>
+            <div class="control-touch"><span data-icon="camera"></span><p><strong>Verfolgeransicht:</strong> W vorwärts, A/D lenken; linker Stick vor/zurück und lenkt.</p></div>
             <div class="control-row"><div class="keys"><kbd>M</kbd></div><span>Spielmenü</span></div>
             <div class="control-row"><div class="keys"><kbd>I</kbd></div><span>Inventar</span></div>
             <div class="control-touch"><span data-icon="pointer"></span><p><strong>Touch:</strong> Tippen zum Laufen,<br class="wide-only"> halten zum Rennen.</p></div>
@@ -83,6 +85,7 @@
         <div class="level-options menu-level-options" role="group" aria-label="Schauplatz auswählen">
           <button type="button" class="level-option" data-level="forest" aria-pressed="true"><span data-icon="tree"></span> Funkenwald</button>
           <button type="button" class="level-option" data-level="room" aria-pressed="false"><span data-icon="house"></span> Jan's Wohnzimmer</button>
+          <button type="button" class="level-option" data-level="flurstrasse" aria-pressed="false"><span data-icon="pin"></span> Flurstraße</button>
         </div>
       </section>
       <section class="menu-section audio-settings" aria-labelledby="audio-settings-title">

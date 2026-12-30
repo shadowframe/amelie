@@ -13,6 +13,7 @@ const icons = {
   collapse: '<path d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/>',
   wand: '<path d="m4 20 12-12 3 3L7 23l-3-3Zm9-9 3 3M5 4v6M2 7h6m11-5v4m-2-2h4" transform="translate(0 -1)"/>',
   gamepad: '<path d="M6 8h12c2 0 3 1 4 5s0 6-2 6c-1 0-3-2-4-3H8c-1 1-3 3-4 3-2 0-3-2-2-6s2-5 4-5Zm1 3v4m-2-2h4m6 .5h.02m3-2h.02"/>',
+  camera: '<path d="M4 7h3l1.5-2h7L17 7h3v12H4V7Z"/><circle cx="12" cy="13" r="3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9H4Zm12 0c1.6 1.7 1.6 4.3 0 6m2-9c3.2 3.3 3.2 8.7 0 12"/>',
   muted: '<path d="M4 9v6h4l5 4V5L8 9H4Zm12 1 4 4m0-4-4 4"/>',

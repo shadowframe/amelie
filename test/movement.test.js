@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPoint, HOLD_MS, move } from '../src/movement.js';
+import { clampPoint, driveChase, HOLD_MS, move } from '../src/movement.js';
 import { bounds, spawn } from '../src/variants.js';
 
 const right = { x: .8, z: -.6 };
@@ -78,4 +78,50 @@ test('keyboard interrupts touch travel and cannot cross the play bounds', () => 
   assert.deepEqual(travel, { x: bounds.minX, z: bounds.maxZ, heldSince: null });
   const next = run({ position, travel, keys: ['KeyS'] });
   assert.deepEqual([next.x, next.z, next.speed, next.clearTravel], [position.x, position.z, 0, true]);
+});
+test('chase controls move along the heading and steer without a lateral snap', () => {
+  const straight = driveChase(spawn, new Set(['KeyW']), .1, 0, 0, bounds);
+  close(straight.x, spawn.x);
+  close(straight.z, spawn.z + .26);
+
+  const turningRight = driveChase(spawn, new Set(['KeyW', 'KeyD']), .1, 0, 0, bounds);
+  assert.ok(turningRight.angle < 0 && turningRight.angle > -.1);
+  assert.ok(turningRight.x < spawn.x);
+  close(turningRight.speed, 2.6);
+
+  const turningLeft = driveChase(spawn, new Set(['KeyW', 'KeyA']), .1, 0, 0, bounds);
+  assert.ok(turningLeft.angle > 0 && turningLeft.angle < .1);
+  assert.ok(turningLeft.x > spawn.x);
+
+  const reverse = driveChase(spawn, new Set(['KeyS']), .1, 0, 0, bounds);
+  close(reverse.z, spawn.z - .26);
+
+  const padRight = driveChase(spawn, new Set(['KeyW']), .1, 0, 0, bounds, { x: 1, y: 0 });
+  assert.ok(padRight.angle < 0 && padRight.x < spawn.x);
+
+  const reverseRight = driveChase(spawn, new Set(['KeyS', 'KeyD']), .1, 0, 0, bounds);
+  const reverseLeft = driveChase(spawn, new Set(['KeyS', 'KeyA']), .1, 0, 0, bounds);
+  const reversePadRight = driveChase(spawn, new Set(), .1, 0, 0, bounds, { x: 1, y: -1 });
+  assert.ok(reverseRight.angle > 0);
+  assert.ok(reverseLeft.angle < 0);
+  assert.ok(reversePadRight.angle > 0);
+
+  let reversePosition = spawn;
+  let reverseAngle = 0;
+  for (let frame = 0; frame < 5; frame++) {
+    const reversing = driveChase(reversePosition, new Set(['KeyS']), .05, reverseAngle, 0, bounds);
+    close(reversing.angle, reverseAngle);
+    assert.equal(reversing.facing, reverseAngle);
+    assert.ok(reversing.z < reversePosition.z);
+    reversePosition = { x: reversing.x, z: reversing.z };
+    reverseAngle = reversing.angle;
+  }
+});
+
+test('chase steering eases in and out instead of snapping', () => {
+  const turning = driveChase(spawn, new Set(['KeyD']), .1, 0, 0, bounds);
+  const releasing = driveChase(spawn, new Set(), .1, turning.angle, turning.steering, bounds);
+  assert.ok(turning.angle < 0);
+  assert.ok(releasing.angle < turning.angle);
+  assert.ok(releasing.steering < 0 && Math.abs(releasing.steering) < Math.abs(turning.steering));
 });
