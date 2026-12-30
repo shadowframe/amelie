@@ -3,6 +3,7 @@ export const standardGamepadButtons = Object.freeze({
   cancel: 1,
   menu: 9,
   sprint: 10,
+  camera: 11,
   up: 12,
   down: 13,
   left: 14,

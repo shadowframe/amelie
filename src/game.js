@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { makeCharacter } from './character.js';
 import { makeLoot } from './loot.js';
 import { makeWorld } from './world.js';
-import { clampPoint, move } from './movement.js';
+import { clampPoint, driveChase, move } from './movement.js';
 import { getStandardGamepad, isGamepadButtonDown, standardGamepadButtons } from './gamepad.js';
 import { makeNavigation } from './navigation.js';
 import { makeRoom } from './room.js';
 import { introBounds, introSpawn, introTheme, makeIntroRoom } from './intro-room.js';
+import { flurstrasseActions, flurstrasseBounds, flurstrasseMotorcycleAction, flurstrasseObstacles, flurstrasseSpawn, flurstrasseTheme, makeFlurstrasse } from './flurstrasse.js';
 import { busStopBoardingPoint, busStopCameraShots, busStopSpawn, busStopTheme, makeBusStopScene, stationApproachPoint, stationDoorPoint, stationWalkPoint } from './bus-stop.js';
 import { makeTrainStation, trainExitEnd, trainExitStart, trainStationCameraShots, trainStationSpawn, trainStationTheme } from './train-station.js';
 import { makeTrainCar, trainCarCameraShots, trainCarFacing, trainCarSeatY, trainCarSpawn, trainCarTheme } from './train-car.js';
@@ -27,7 +28,7 @@ const bedroomCameraShots = {
   },
 };
 
-export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, onHandheld, onPickup, onStoryAction }) {
+export function makeGame(viewport, lootLayer, { handheldButton, cameraToggleButton, onNearbyAction, onHandheld, onPickup, onStoryAction }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -41,9 +42,11 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 90);
   const offset = new THREE.Vector3(5.5, 8.4, 12.1);
+  const defaultCameraOffset = new THREE.Vector3();
   const right = new THREE.Vector3(offset.z, 0, -offset.x).normalize();
   const forward = new THREE.Vector3(-offset.x, 0, -offset.z).normalize();
   const indoorNavigation = makeNavigation(roomBounds, roomObstacles);
+  const streetNavigation = makeNavigation(flurstrasseBounds, flurstrasseObstacles);
   const target = new THREE.Vector3();
   const introShotTarget = new THREE.Vector3();
   const introShotOffset = new THREE.Vector3();
@@ -110,9 +113,10 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   let introBedroom = false;
   let introSeated = false;
   let currentLevel = 'forest';
+  let bikeMounted = false;
   let introCameraShot = null;
   let introMotion = null;
-  let playBounds = bounds, start = spawn, actions = forestActions;
+  let playBounds = bounds, start = spawn, actions = forestActions, navigation = null;
   let width = 0, height = 0, aspect = 1.6;
   let nearbyAction = null;
   let roomStory = { introduced: false, hasLaptop: false, cutsceneCompleted: false };
@@ -123,6 +127,10 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   const screenTarget = new THREE.Vector3(3.089, 1.70, -.465);
   const sensorPosition = new THREE.Vector3(), sensorTarget = new THREE.Vector3(storySensor.x, storySensor.y, storySensor.z);
   let angle = .34;
+  let chaseCamera = false;
+  let chaseYaw = angle;
+  let driveSteering = 0;
+  let cameraButtonDown = false;
   let previous = performance.now();
   const keys = new Set();
   const controller = { x: 0, y: 0, running: false };
@@ -130,11 +138,15 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   function updateControllerInput() {
     const gamepad = getStandardGamepad();
     if (!gamepad) {
+      cameraButtonDown = false;
       controller.x = 0;
       controller.y = 0;
       controller.running = false;
       return false;
     }
+    const cameraDown = isGamepadButtonDown(gamepad, standardGamepadButtons.camera);
+    if (cameraDown && !cameraButtonDown) toggleCameraView();
+    cameraButtonDown = cameraDown;
     const axisX = gamepad.axes[0] ?? 0;
     const axisY = gamepad.axes[1] ?? 0;
     const magnitude = Math.hypot(axisX, axisY);
@@ -158,7 +170,8 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     const narrow = aspect < 1.15;
     const span = introScene
       ? introCameraShot ? (narrow ? introCameraShot.mobileSpan : introCameraShot.desktopSpan) : (narrow ? 9.6 : 5.9)
-      : indoor ? (narrow ? 15.1 : 12.45) : (narrow ? 11.3 : 10.65);
+      : chaseCamera ? (narrow ? 11.8 : 9.2)
+        : indoor ? (narrow ? 15.1 : 12.45) : (narrow ? 11.3 : 10.65);
     camera.left = -span * aspect / 2;
     camera.right = -camera.left;
     camera.top = span / 2;
@@ -177,17 +190,55 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       const blend = !dt || reducedMotion ? 1 : 1 - Math.exp(-dt * 4.3);
       target.lerp(introShotTarget, blend);
       offset.lerp(introShotOffset, blend);
+    } else if (chaseCamera) {
+      const pos = character.root.position;
+      const followBlend = dt && !reducedMotion ? 1 - Math.exp(-dt * 5.2) : 1;
+      target.x += (pos.x - target.x) * followBlend;
+      target.y += (pos.y + 1.05 - target.y) * followBlend;
+      target.z += (pos.z - target.z) * followBlend;
+      const yawDelta = Math.atan2(Math.sin(angle - chaseYaw), Math.cos(angle - chaseYaw));
+      chaseYaw += yawDelta * (dt && !reducedMotion ? 1 - Math.exp(-dt * 3.2) : 1);
+      const cameraBlend = dt && !reducedMotion ? 1 - Math.exp(-dt * 4.2) : 1;
+      offset.x += (-Math.sin(chaseYaw) * 7.0 - offset.x) * cameraBlend;
+      offset.y += (5.4 - offset.y) * cameraBlend;
+      offset.z += (-Math.cos(chaseYaw) * 7.0 - offset.z) * cameraBlend;
     } else {
       const pos = character.root.position;
+      const street = currentLevel === 'flurstrasse';
       const lateral = aspect < 1.15 ? .74 : indoor ? .18 : .40;
-      const x = pos.x * lateral;
-      const z = (pos.z - start.z) * (indoor && aspect >= 1.15 ? .16 : .43) + (indoor ? .23 : -.45);
+      const streetAimX = street ? (aspect < 1.15 ? 3.5 : 6.0) : 0;
+      const streetAimZ = aspect < 1.15 ? -4.0 : -2.5;
+      const x = pos.x * lateral + streetAimX;
+      const z = (pos.z - start.z) * (indoor && aspect >= 1.15 ? .16 : .43) + (indoor ? .23 : street ? streetAimZ : -.45);
+      const returnBlend = dt && !reducedMotion ? 1 - Math.exp(-dt * 4.2) : 1;
+      offset.lerp(defaultCameraOffset, returnBlend);
       target.set(dt ? THREE.MathUtils.damp(target.x, x, 4.3, dt) : x, introScene ? (aspect < 1.15 ? .35 : 1.05) : indoor ? .97 : .36, dt ? THREE.MathUtils.damp(target.z, z, 4.3, dt) : z);
     }
     camera.position.copy(offset).add(target);
     camera.lookAt(target);
     camera.updateMatrixWorld();
   }
+  function syncCameraButton() {
+    if (!cameraToggleButton) return;
+    const label = chaseCamera ? 'Zur festen Perspektive wechseln' : 'Verfolgeransicht einschalten';
+    cameraToggleButton.hidden = introScene;
+    cameraToggleButton.setAttribute('aria-pressed', String(chaseCamera));
+    cameraToggleButton.setAttribute('aria-label', label);
+    cameraToggleButton.title = `${label} (Q / R3)`;
+  }
+
+  function toggleCameraView() {
+    if (introScene || inputsBlocked()) return chaseCamera;
+    chaseCamera = !chaseCamera;
+    driveSteering = 0;
+    if (chaseCamera) chaseYaw = angle;
+    syncCameraButton();
+    resize();
+    return chaseCamera;
+  }
+
+  cameraToggleButton?.addEventListener('click', toggleCameraView);
+
   function setOutfit(outfit, equipped, keepPosition = true) {
     const next = makeCharacter(outfit);
     next.root.scale.setScalar(1.13);
@@ -209,6 +260,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   function select(variant, equipped, drops, level) {
     clearRoomCutscene();
     sensorFocus = 0;
+    bikeMounted = false;
     for (const { button } of storyButtons) button.hidden = true;
     if (world) {
       world.root.removeFromParent();
@@ -220,19 +272,23 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     introCameraShot = null;
     introMotion = null;
     const inRoom = level === 'room';
+    const inStreet = level === 'flurstrasse';
     introScene = level === 'intro';
+    if (introScene) { chaseCamera = false; driveSteering = 0; }
     introBedroom = introScene;
     introSeated = false;
     indoor = inRoom || introScene;
-    playBounds = introScene ? introBounds : inRoom ? roomBounds : bounds;
-    start = introScene ? introSpawn : inRoom ? roomSpawn : spawn;
-    actions = inRoom ? roomActions : introScene ? [] : forestActions;
+    playBounds = introScene ? introBounds : inRoom ? roomBounds : inStreet ? flurstrasseBounds : bounds;
+    start = introScene ? introSpawn : inRoom ? roomSpawn : inStreet ? flurstrasseSpawn : spawn;
+    actions = inRoom ? roomActions : inStreet ? flurstrasseActions : introScene ? [] : forestActions;
+    navigation = inRoom ? indoorNavigation : inStreet ? streetNavigation : null;
     handheldButton.hidden = true;
-    offset.set(indoor ? -5.15 : 5.5, introScene ? 8.8 : indoor ? 11.9 : 8.4, introScene ? 13.2 : indoor ? 17.9 : 12.1);
+    defaultCameraOffset.set(indoor || inStreet ? -5.15 : 5.5, introScene ? 8.8 : indoor || inStreet ? 11.9 : 8.4, introScene ? 13.2 : indoor ? 17.9 : inStreet ? -17.9 : 12.1);
+    offset.copy(defaultCameraOffset);
     right.set(offset.z, 0, -offset.x).normalize();
     forward.set(-offset.x, 0, -offset.z).normalize();
-    const theme = inRoom ? roomTheme : introScene ? introTheme : variant;
-    world = inRoom ? makeRoom() : introScene ? makeIntroRoom() : makeWorld(variant);
+    const theme = inRoom ? roomTheme : introScene ? introTheme : inStreet ? flurstrasseTheme : variant;
+    world = inRoom ? makeRoom() : introScene ? makeIntroRoom() : inStreet ? makeFlurstrasse() : makeWorld(variant);
     if (inRoom) setRoomStory(roomStory);
     loot = makeLoot(lootLayer, drops, (drop) => {
       if (inputsBlocked()) return;
@@ -249,6 +305,8 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       character.root.scale.setScalar(1);
       character.root.rotation.set(0, angle, 0);
     }
+    if (chaseCamera) chaseYaw = angle;
+    syncCameraButton();
     scene.add(world.root, loot.root);
     sun.position.set(indoor ? 5 : -6.5, 13, indoor ? 8 : 5);
     sun.target.position.z = indoor ? -.4 : -3.2;
@@ -353,14 +411,19 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   }
   function stop() {
     keys.clear();
+    driveSteering = 0;
+    controller.x = 0;
+    controller.y = 0;
+    controller.running = false;
     cancelTravel();
   }
   function inputsBlocked() {
     return Boolean(cutscene || restoring || document.querySelector('dialog[open]'));
   }
   function beginTravel(destination, heldSince, onArrive) {
-    const path = currentLevel === 'room'
-      ? indoorNavigation.route(character.root.position, destination)
+    if (bikeMounted) return;
+    const path = navigation
+      ? navigation.route(character.root.position, destination)
       : [clampPoint(destination.x, destination.z, playBounds)];
     travel = path.length ? { ...path[0], path, index: 0, heldSince, onArrive } : null;
   }
@@ -529,7 +592,7 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     beginTravel(hit, pointerSince);
   }
   viewport.addEventListener('pointerdown', (event) => {
-    if (introScene || inputsBlocked() || !character || event.button !== 0 || !event.isPrimary || activePointer !== null) return;
+    if (introScene || bikeMounted || inputsBlocked() || !character || event.button !== 0 || !event.isPrimary || activePointer !== null) return;
     event.preventDefault();
     viewport.focus({ preventScroll: true });
     keys.clear();
@@ -553,7 +616,14 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
   viewport.addEventListener('pointercancel', release);
   viewport.addEventListener('lostpointercapture', release);
   document.addEventListener('keydown', (event) => {
-    if (!movementKeys.has(event.code) || event.ctrlKey || event.metaKey || event.altKey || inputsBlocked()) return;
+    if (event.code === 'KeyQ') {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || inputsBlocked()) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
+      event.preventDefault();
+      toggleCameraView();
+      return;
+    }
+    if (!movementKeys.has(event.code) || bikeMounted || event.ctrlKey || event.metaKey || event.altKey || inputsBlocked()) return;
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
     if (!event.code.startsWith('Shift')) {
       if (travel || activePointer !== null) cancelTravel();
@@ -583,10 +653,26 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       controller.y = 0;
       controller.running = false;
     } else if (updateControllerInput() && (travel || activePointer !== null)) cancelTravel();
-    const next = move(position, keys, travel, now, dt, right, forward, playBounds, controller);
-    if (currentLevel === 'room' && !travel && next.speed) {
-      indoorNavigation.slide(position, next, next);
-      next.speed = Math.hypot(next.x - position.x, next.z - position.z) / dt;
+    let next;
+    if (bikeMounted) {
+      driveSteering = 0;
+      next = { x: position.x, z: position.z, speed: 0, facing: null, clearTravel: false };
+    } else if (chaseCamera && !introScene && !travel) {
+      next = driveChase(position, keys, dt, angle, driveSteering, playBounds, controller);
+      angle = next.angle;
+      driveSteering = next.steering;
+    } else {
+      driveSteering = 0;
+      next = move(position, keys, travel, now, dt, right, forward, playBounds, controller);
+    }
+    if (navigation && !travel && next.speed) {
+      // Reverse motion follows the existing heading; facing the travel vector would flip S every frame.
+      const preserveFacing = chaseCamera && !introScene;
+      navigation.slide(position, next, next);
+      const movedX = next.x - position.x, movedZ = next.z - position.z;
+      next.speed = dt ? Math.hypot(movedX, movedZ) / dt : 0;
+      if (!next.speed) next.facing = null;
+      else if (!preserveFacing) next.facing = Math.atan2(movedX, movedZ);
     }
     position.x = next.x;
     position.z = next.z;
@@ -624,19 +710,19 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
       character.root.rotation.y += delta * (1 - Math.exp(-dt * 16));
     }
     const age = (now - castTime) / 1000;
-    character.animate(dt, reducedMotion ? 0 : now / 1000, introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0, introSeated || Boolean(cutscene));
+    character.animate(dt, reducedMotion ? 0 : now / 1000, bikeMounted ? 0 : introMotion?.speed ?? next.speed, age >= 0 && age < .56 ? Math.sin(age / .56 * Math.PI) : 0, introSeated || bikeMounted || Boolean(cutscene));
     const destination = travel?.path.at(-1);
     marker.visible = Boolean(destination && Math.hypot(destination.x - position.x, destination.z - position.z) > .27);
-    if (marker.visible) marker.position.set(destination.x, .026, destination.z);
+    if (marker.visible) marker.position.set(destination.x, currentLevel === 'flurstrasse' ? .13 : .026, destination.z);
     let near = null, nearestDistance = Infinity;
     if (!inputsBlocked()) for (const action of actions) {
       const distance = (action.x - position.x) ** 2 + (action.z - position.z) ** 2;
       if (distance >= action.reach ** 2 || distance >= nearestDistance) continue;
       nearestDistance = distance;
-      near = action.id;
+      near = action.id === 'motorcycle' && bikeMounted ? 'motorcycle-mounted' : action.id;
     }
     if (near !== nearbyAction) { nearbyAction = near; onNearbyAction(near); }
-    const found = inputsBlocked() ? null : loot.collect(position, now);
+    const found = inputsBlocked() || bikeMounted ? null : loot.collect(position, now);
     if (found) onPickup(found);
     burst.visible = age >= 0 && age < 1.15;
     flash.intensity = burst.visible ? (1 - age / 1.15) * 7 : 0;
@@ -663,6 +749,26 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     // Pause outside Three's frame callback, after it queues its next frame.
     if (onArrive) queueMicrotask(onArrive);
   }
+  function toggleFlurstrasseMotorcycle() {
+    if (currentLevel !== 'flurstrasse') return false;
+    const mounting = !bikeMounted;
+    if (mounting ? nearbyAction !== 'motorcycle' : nearbyAction !== 'motorcycle-mounted') return false;
+    stop();
+    bikeMounted = mounting;
+    const seat = world.motorcycleSeat;
+    if (bikeMounted) {
+      character.root.position.set(seat.x, seat.y, seat.z);
+      angle = seat.angle;
+    } else {
+      character.root.position.set(flurstrasseMotorcycleAction.x, 0, flurstrasseMotorcycleAction.z);
+      angle = seat.angle;
+    }
+    character.root.rotation.set(0, angle, 0);
+    if (chaseCamera) chaseYaw = angle;
+    onNearbyAction(bikeMounted ? 'motorcycle-mounted' : 'motorcycle');
+    return bikeMounted;
+  }
+
   function pause() {
     stop();
     renderer.setAnimationLoop(null);
@@ -672,5 +778,12 @@ export function makeGame(viewport, lootLayer, { handheldButton, onNearbyAction, 
     renderer.setAnimationLoop(frame);
   }
   resume();
-  return { select, stop, pause, resume, cast, setOutfit, setIntroScene, setIntroCamera, setIntroBeat, setRoomStory, focusRoomSensor, startRoomCutscene, finishRoomCutscene, inspectAquarium: () => { if (currentLevel === 'room') world.inspect(); }, equip: (equipped) => character.equip(equipped) };
+  return {
+    select, stop, pause, resume, cast, setOutfit, setIntroScene, setIntroCamera, setIntroBeat, setRoomStory,
+    focusRoomSensor, startRoomCutscene, finishRoomCutscene,
+    inspectAquarium: () => { if (currentLevel === 'room') world.inspect(); },
+    toggleFlurstrasseGarage: () => currentLevel === 'flurstrasse' ? (world?.toggleGarage?.() ?? false) : false,
+    toggleFlurstrasseMotorcycle,
+    equip: (equipped) => character.equip(equipped),
+  };
 }

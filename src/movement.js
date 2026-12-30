@@ -35,3 +35,24 @@ export function move(position, keys, travel, now, dt, right, forward, bounds, co
     clearTravel: manual || Boolean(arrived && travel.heldSince === null),
   };
 }
+export function driveChase(position, keys, dt, angle, steering, bounds, controller = null) {
+  const throttle = clamp(Number(keys.has('KeyW')) - Number(keys.has('KeyS')) + (controller?.y ?? 0), -1, 1);
+  const steeringDirection = throttle < 0 ? -1 : 1;
+  const steeringInput = clamp((Number(keys.has('KeyA')) - Number(keys.has('KeyD')) - (controller?.x ?? 0)) * steeringDirection, -1, 1);
+  const steeringBlend = 1 - Math.exp(-dt * 5.5);
+  const nextSteering = steering + (steeringInput - steering) * steeringBlend;
+  const nextAngle = angle + nextSteering * 1.9 * dt;
+  const running = keys.has('ShiftLeft') || keys.has('ShiftRight') || Boolean(controller?.running);
+  const step = throttle * (running ? RUN_SPEED : WALK_SPEED) * dt;
+  const next = clampPoint(position.x + Math.sin(nextAngle) * step, position.z + Math.cos(nextAngle) * step, bounds);
+  const speed = dt ? Math.hypot(next.x - position.x, next.z - position.z) / dt : 0;
+  return {
+    x: next.x,
+    z: next.z,
+    angle: nextAngle,
+    steering: nextSteering,
+    speed,
+    facing: throttle ? nextAngle : null,
+    clearTravel: false,
+  };
+}
